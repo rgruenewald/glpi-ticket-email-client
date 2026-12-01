@@ -68,26 +68,40 @@ for (const viewport of [{width:1440,height:1000},{width:390,height:844}]) {
 }
 test('early click shares in-flight preload and retries failed prefetch', async ({page}) => {
   test.setTimeout(180_000);
-  await login(page);
   let requests = 0;
   let release;
-  const held = new Promise(resolve=>{release=resolve;});
+  const held = new Promise(resolve => { release = resolve; });
+  const isEmailCompose = request => {
+    const url = new URL(request.url());
+    return url.pathname.endsWith('/plugins/ticketmailer/front/compose.php')
+      && url.searchParams.get('initial_mode') === 'email';
+  };
+  // Routing changes Chromium's cache behavior. Set it before the first navigation.
   await page.route('**/plugins/ticketmailer/front/compose.php*', async route => {
-    if(new URL(route.request().url()).searchParams.get('initial_mode')!=='email') return route.continue();
+    if (!isEmailCompose(route.request())) return route.continue();
     requests++;
-    if(requests===1) return route.abort('failed');
+    if (requests === 1) return route.abort('failed');
     await held;
     await route.continue();
   });
-  await page.goto('/front/ticket.form.php?id=' + ticket);
-  await expect.poll(()=>requests).toBe(1);
-  await page.waitForLoadState('networkidle');
-  await page.locator('.ticketmailer-action-reply').click();
-  await expect.poll(()=>requests).toBe(2);
-  // Double click while loading must not start another request.
-  await page.evaluate(()=>document.querySelector('.ticketmailer-action-reply').click());
-  expect(requests).toBe(2);
-  release();
+  await login(page);
+  try {
+    const [failedPrefetch] = await Promise.all([
+      page.waitForEvent('requestfailed', isEmailCompose),
+      page.goto('/front/ticket.form.php?id=' + ticket, { waitUntil: 'domcontentloaded' }),
+    ]);
+    expect(failedPrefetch.failure()?.errorText).toBe('net::ERR_FAILED');
+    // Let jQuery finish processing the failed XHR before triggering its retry.
+    await page.waitForFunction(() => window.jQuery?.active === 0);
+    expect(requests).toBe(1);
+    await page.locator('.ticketmailer-action-reply').click();
+    await expect.poll(() => requests).toBe(2);
+    // Double click while loading must not start another request.
+    await page.evaluate(() => document.querySelector('.ticketmailer-action-reply').click());
+    expect(requests).toBe(2);
+  } finally {
+    release();
+  }
   await ready(page);
   await expect(page.locator('.modal.show .ticketmailer-compose')).toBeVisible();
   expect(requests).toBe(2);
