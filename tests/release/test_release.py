@@ -80,6 +80,34 @@ class ReleaseTest(unittest.TestCase):
         self.assertEqual(meta["version"], (ROOT / "VERSION").read_text().strip())
         self.assertEqual(meta["min_glpi"], "11.0.0")
         self.assertEqual(meta["max_glpi"], "12.0.99")
+        self.assertEqual(meta["compatibility"], "~11.0.0 || ~12.0.0")
+
+    def test_directory_compatibility_is_one_scalar_line_range(self):
+        # Whole patch, minor and major lines, from the historical setup.php bounds.
+        for min_glpi, max_glpi, expected in (("11.0.0", "11.0.99", "~11.0.0"),
+                                             ("11.0.0", "11.99.99", "~11.0"),
+                                             ("11.0.0", "12.0.99", "~11.0.0 || ~12.0.0"),
+                                             ("11.0.0", "12.99.99", "~11.0.0 || ~12.0")):
+            with self.subTest(min_glpi=min_glpi, max_glpi=max_glpi):
+                text = release.directory_compatibility(min_glpi, max_glpi)
+                self.assertEqual(text, expected)
+                # Never the nested min/max shape the directory imports as empty text.
+                self.assertNotIn("<", text)
+                self.assertEqual(release.compatibility_text(text), text)
+
+    def test_directory_compatibility_rejects_inexpressible_or_invalid_ranges(self):
+        for min_glpi, max_glpi in (("12.0.0", "11.0.0"), ("11.0.0", "12.0.50"),
+                                   ("11.0.0", "11.1.50"), ("11.0.5", "11.99.99"),
+                                   ("11.0.0", "11.99.50"), ("11.0.0", "11.99.0"),
+                                   ("11.0.5", "12.0.99"), ("11.99.0", "12.0.99"),
+                                   ("eleven", "12.0.99")):
+            with self.subTest(min_glpi=min_glpi, max_glpi=max_glpi):
+                with self.assertRaises(ValueError):
+                    release.directory_compatibility(min_glpi, max_glpi)
+        for text in (">=11.0.0", "~11", "~11.0.0 ||", "~11.0.0 || ~11.0.0", ""):
+            with self.subTest(text=text):
+                with self.assertRaises(ValueError):
+                    release.compatibility_text(text)
 
     def test_rejects_version_drift_and_wrong_tag(self):
         (self.root / "VERSION").write_text("9.9.9\n")
@@ -163,8 +191,10 @@ class ReleaseTest(unittest.TestCase):
                          ["num", "compatibility", "download_url"])
         self.assertEqual(version.findtext("num"), release.check(ROOT)["version"])
         self.assertTrue(version.findtext("download_url").endswith("/v" + release.check(ROOT)["version"] + "/ticketmailer-" + release.check(ROOT)["version"] + ".tar.gz"))
-        self.assertEqual(version.findtext("compatibility/min"), "11.0.0")
-        self.assertEqual(version.findtext("compatibility/max"), "12.0.99")
+        compatibility = version.find("compatibility")
+        self.assertEqual(list(compatibility), [])
+        self.assertEqual(compatibility.text, "~11.0.0 || ~12.0.0")
+        self.assertEqual(compatibility.text, release.compatibility_text(compatibility.text))
 
     def test_publish_rechecks_candidate_after_ci_and_before_network(self):
         spec_pub = importlib.util.spec_from_file_location('publisher_drift', ROOT / 'scripts/release/publish.py')

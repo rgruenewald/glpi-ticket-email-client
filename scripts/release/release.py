@@ -18,6 +18,52 @@ REPOSITORY = "https://github.com/rgruenewald/glpi-ticket-email-client"
 LOGO_URL = "https://raw.githubusercontent.com/rgruenewald/glpi-ticket-email-client/main/public/img/logo.png"
 PACKAGE_PATHS = ("setup.php", "hook.php", "inc", "front", "ajax", "templates", "locales", "public", "sql", "LICENSE", "README.md", "SECURITY.md", "composer.json")
 SEMVER = r"[0-9]+\.[0-9]+\.[0-9]+"
+# One Composer-style range term as used in the GLPI directory compatibility field.
+COMPATIBILITY_TERM = re.compile(r"~[0-9]+\.[0-9]+(?:\.[0-9]+)?")
+
+
+def glpi_version(value, label):
+    if not re.fullmatch(SEMVER, value):
+        raise ValueError("Missing or invalid GLPI " + label + " version: " + repr(value))
+    return tuple(map(int, value.split(".")))
+
+
+def directory_compatibility(min_glpi, max_glpi):
+    """Scalar GLPI directory compatibility for the setup.php GLPI bounds.
+
+    The directory imports nested <compatibility><min>/<max> as empty text, so the
+    published field must stay one scalar string such as "~11.0.0 || ~12.0.0".
+    Tilde ranges describe GLPI release lines: "~11.0.0" is >= 11.0.0 < 11.1.0 and
+    "~11.0" is >= 11.0 < 12.0. The 99 bounds used in setup.php mark the end of a
+    patch, minor or major line. A range that cannot be stated without widening or
+    narrowing the advertised support fails instead of being approximated.
+    """
+    low = glpi_version(min_glpi, "minimum")
+    high = glpi_version(max_glpi, "maximum")
+    if low > high:
+        raise ValueError("Invalid GLPI compatibility range")
+    if low[0] == high[0]:
+        if high[1] == 99 and high[2] == 99 and low[2] == 0:
+            # Through the end of the major line, starting at a minor line start.
+            # A 99 minor with a lower patch bound does not prove the whole line.
+            return "~" + str(low[0]) + "." + str(low[1])
+        if high[1] == low[1] and high[2] == 99:
+            return "~" + min_glpi
+        raise ValueError("GLPI range is not a whole patch or minor line: " + min_glpi + " .. " + max_glpi)
+    if low[1] == 99 or low[2] != 0 or high[2] != 99:
+        raise ValueError("GLPI range is not a whole release line: " + min_glpi + " .. " + max_glpi)
+    # One advertised line per endpoint major. Intermediate majors stay unclaimed,
+    # because setup.php bounds alone do not prove support for them.
+    upper = "~%d.0" % high[0] if high[1] == 99 else "~%d.%d.0" % (high[0], high[1])
+    return "~" + min_glpi + " || " + upper
+
+
+def compatibility_text(text):
+    """Canonical form of a published scalar compatibility string."""
+    terms = [term.strip() for term in text.split("||")]
+    if not terms or not all(COMPATIBILITY_TERM.fullmatch(term) for term in terms) or len(set(terms)) != len(terms):
+        raise ValueError("Invalid GLPI compatibility: " + repr(text))
+    return " || ".join(terms)
 
 
 def check(root=ROOT, tag=None):
@@ -33,8 +79,7 @@ def check(root=ROOT, tag=None):
         if key == "version" and match[1] != version:
             raise ValueError("VERSION and setup.php disagree")
         meta[key] = match[1]
-    if tuple(map(int, meta["min_glpi"].split("."))) > tuple(map(int, meta["max_glpi"].split("."))):
-        raise ValueError("Invalid GLPI compatibility range")
+    meta["compatibility"] = directory_compatibility(meta["min_glpi"], meta["max_glpi"])
     manifest = json.loads((root / ".release-please-manifest.json").read_text())
     if manifest != {".": version}:
         raise ValueError("Release Please manifest and VERSION disagree")
@@ -83,9 +128,8 @@ def catalog(meta):
     add(ET.SubElement(root, "authors"), "author", "Ronny Gruenewald")
     version = ET.SubElement(ET.SubElement(root, "versions"), "version")
     add(version, "num", meta["version"])
-    compatibility = ET.SubElement(version, "compatibility")
-    add(compatibility, "min", meta["min_glpi"])
-    add(compatibility, "max", meta["max_glpi"])
+    # A scalar field only: the directory imports nested min/max children as empty text.
+    add(version, "compatibility", meta["compatibility"])
     add(version, "download_url", REPOSITORY + "/releases/download/v" + meta["version"] + "/ticketmailer-" + meta["version"] + ".tar.gz")
     add(root, "license", "GPL v3+")
     tags = ET.SubElement(ET.SubElement(root, "tags"), "en")

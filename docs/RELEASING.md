@@ -205,9 +205,25 @@ operation and must not advertise an incomplete release.
 ## GLPI directory / Marketplace
 
 The package builder generates XML from the same setup.php compatibility constants
-and VERSION as the archive. Every XML points to that version's immutable GitHub
-asset URL. It follows the official example structure, but is not claimed to have
-passed catalog moderation or a server-side schema validator.
+and VERSION as the archive. `<compatibility>` is one scalar string per release,
+because the directory imports nested `<min>`/`<max>` children as empty text. The
+builder states the supported GLPI release lines as Composer-style tilde ranges,
+for example `~11.0.0 || ~12.0.0` for the current GLPI 11.0 and 12.0 support.
+`~X.Y.Z` covers `X.Y.Z` up to the end of that minor line, `~X.Y` covers the
+major line from `X.Y.0` onwards, and the `99` bounds in setup.php mark the end of
+a patch, minor or major line. Per endpoint major only a whole patch or minor line
+can be stated; any other range, including exactly representable adjacent minor
+lines such as `11.0.0` to `11.1.99`, fails the build instead of being
+approximated.
+
+The scalar names the supported GLPI release lines, here 11.0.x and 12.0.x. It is
+not a claim about every version inside the numeric setup.php interval: 11.0.0
+through 12.0.99 also spans 11.1 up to 11.99, and those lines are not advertised
+as supported. Historical entries keep the lines they actually published with; see
+the table below. The runtime compatibility in setup.php, the download URLs and
+the version numbers are not changed by this representation. Every XML points to
+that version's immutable GitHub asset URL. It follows the official example structure, but is not claimed
+to have passed catalog moderation or a server-side schema validator.
 
 ### Stable catalog and history
 
@@ -221,7 +237,21 @@ and checks both against published SHA256SUMS. Invalid or missing assets fail the
 whole refresh without replacing the catalog. Historical compatibility is copied
 from the published assets, not current development constants. Existing 2.3.2 and
 2.4.0 entries therefore retain 11.0.0 through 11.99.99; current development targets GLPI 12.0.x primarily while retaining GLPI 11.0.x support.
-Historical published entries are not rewritten. Review this historical range before submission.
+Historical published entries are not rewritten.
+
+Published assets stay untouched. Their compatibility is only normalized into the
+scalar directory field, keeping each version's actual GLPI line:
+
+| Versions | Published bounds | Normalized scalar |
+| --- | --- | --- |
+| 2.3.2, 2.4.0 | 11.0.0 – 11.99.99 (all of GLPI 11) | `~11.0` |
+| 2.5.0 – 2.6.2 | 11.0.0 – 11.0.99 (GLPI 11.0 line) | `~11.0.0` |
+| 2.7.0 and later | 11.0.0 – 12.0.99 (GLPI 11.0 and 12.0) | `~11.0.0 \|\| ~12.0.0` |
+
+A wildcard bound is never turned into a narrower line such as `~11.99.0`, and a
+group of bounds is never widened. The offline test suite checks that the checked-in
+`ticketmailer.xml` regenerates byte for byte from its own published entries.
+Review this historical range before submission.
 
 After successful publication, refresh the historical catalog with `python3 scripts/release/catalog.py`.
 Review the updated `ticketmailer.xml` metadata and commit.
