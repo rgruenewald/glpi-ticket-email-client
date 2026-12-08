@@ -26,98 +26,62 @@
   <versions>
     <version>
       <num>2.8.0</num>
-      <compatibility>
-        <min>11.0.0</min>
-        <max>12.0.99</max>
-      </compatibility>
+      <compatibility>~11.0.0 || ~12.0.0</compatibility>
       <download_url>https://github.com/rgruenewald/glpi-ticket-email-client/releases/download/v2.8.0/ticketmailer-2.8.0.tar.gz</download_url>
     </version>
     <version>
       <num>2.7.3</num>
-      <compatibility>
-        <min>11.0.0</min>
-        <max>12.0.99</max>
-      </compatibility>
+      <compatibility>~11.0.0 || ~12.0.0</compatibility>
       <download_url>https://github.com/rgruenewald/glpi-ticket-email-client/releases/download/v2.7.3/ticketmailer-2.7.3.tar.gz</download_url>
     </version>
     <version>
       <num>2.7.2</num>
-      <compatibility>
-        <min>11.0.0</min>
-        <max>12.0.99</max>
-      </compatibility>
+      <compatibility>~11.0.0 || ~12.0.0</compatibility>
       <download_url>https://github.com/rgruenewald/glpi-ticket-email-client/releases/download/v2.7.2/ticketmailer-2.7.2.tar.gz</download_url>
     </version>
     <version>
       <num>2.7.1</num>
-      <compatibility>
-        <min>11.0.0</min>
-        <max>12.0.99</max>
-      </compatibility>
+      <compatibility>~11.0.0 || ~12.0.0</compatibility>
       <download_url>https://github.com/rgruenewald/glpi-ticket-email-client/releases/download/v2.7.1/ticketmailer-2.7.1.tar.gz</download_url>
     </version>
     <version>
       <num>2.7.0</num>
-      <compatibility>
-        <min>11.0.0</min>
-        <max>12.0.99</max>
-      </compatibility>
+      <compatibility>~11.0.0 || ~12.0.0</compatibility>
       <download_url>https://github.com/rgruenewald/glpi-ticket-email-client/releases/download/v2.7.0/ticketmailer-2.7.0.tar.gz</download_url>
     </version>
     <version>
       <num>2.6.2</num>
-      <compatibility>
-        <min>11.0.0</min>
-        <max>11.0.99</max>
-      </compatibility>
+      <compatibility>~11.0.0</compatibility>
       <download_url>https://github.com/rgruenewald/glpi-ticket-email-client/releases/download/v2.6.2/ticketmailer-2.6.2.tar.gz</download_url>
     </version>
     <version>
       <num>2.6.1</num>
-      <compatibility>
-        <min>11.0.0</min>
-        <max>11.0.99</max>
-      </compatibility>
+      <compatibility>~11.0.0</compatibility>
       <download_url>https://github.com/rgruenewald/glpi-ticket-email-client/releases/download/v2.6.1/ticketmailer-2.6.1.tar.gz</download_url>
     </version>
     <version>
       <num>2.6.0</num>
-      <compatibility>
-        <min>11.0.0</min>
-        <max>11.0.99</max>
-      </compatibility>
+      <compatibility>~11.0.0</compatibility>
       <download_url>https://github.com/rgruenewald/glpi-ticket-email-client/releases/download/v2.6.0/ticketmailer-2.6.0.tar.gz</download_url>
     </version>
     <version>
       <num>2.5.1</num>
-      <compatibility>
-        <min>11.0.0</min>
-        <max>11.0.99</max>
-      </compatibility>
+      <compatibility>~11.0.0</compatibility>
       <download_url>https://github.com/rgruenewald/glpi-ticket-email-client/releases/download/v2.5.1/ticketmailer-2.5.1.tar.gz</download_url>
     </version>
     <version>
       <num>2.5.0</num>
-      <compatibility>
-        <min>11.0.0</min>
-        <max>11.0.99</max>
-      </compatibility>
+      <compatibility>~11.0.0</compatibility>
       <download_url>https://github.com/rgruenewald/glpi-ticket-email-client/releases/download/v2.5.0/ticketmailer-2.5.0.tar.gz</download_url>
     </version>
     <version>
       <num>2.4.0</num>
-      <compatibility>
-        <min>11.0.0</min>
-        <max>11.99.99</max>
-      </compatibility>
+      <compatibility>~11.0</compatibility>
       <download_url>https://github.com/rgruenewald/glpi-ticket-email-client/releases/download/v2.4.0/ticketmailer-2.4.0.tar.gz</download_url>
     </version>
     <version>
       <num>2.3.2</num>
-      <compatibility>
-        <min>11.0.0</min>
-        <max>11.99.99</max>
-      </compatibility>
+      <compatibility>~11.0</compatibility>
       <download_url>https://github.com/rgruenewald/glpi-ticket-email-client/releases/download/v2.3.2/ticketmailer-2.3.2.tar.gz</download_url>
     </version>
   </versions>

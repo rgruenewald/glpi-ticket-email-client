@@ -3,6 +3,7 @@
 import argparse
 import copy
 import hashlib
+import importlib.util
 import json
 from pathlib import Path
 import re
@@ -15,6 +16,34 @@ BASE = "https://github.com/" + REPO
 SEMVER = r"[0-9]+\.[0-9]+\.[0-9]+"
 LOGO_URL = "https://raw.githubusercontent.com/" + REPO + "/main/public/img/logo.png"
 ROOT = Path(__file__).resolve().parents[2]
+# Reuse the package builder's compatibility rules instead of duplicating them.
+_release_spec = importlib.util.spec_from_file_location("ticketmailer_release", Path(__file__).resolve().with_name("release.py"))
+release_module = importlib.util.module_from_spec(_release_spec)
+_release_spec.loader.exec_module(release_module)
+
+
+def compatibility(entry, tag):
+    """Normalize published compatibility to the directory's scalar field.
+
+    Immutable older assets still carry nested <min>/<max>, which the directory
+    imports as empty text. Such entries are rewritten to the equivalent scalar
+    range and keep their published GLPI lines.
+    """
+    node = entry.find("compatibility")
+    if node is None:
+        raise ValueError("Missing release compatibility: " + tag)
+    if node.attrib:
+        raise ValueError("Invalid release compatibility (unexpected attributes): " + tag)
+    children = list(node)
+    text = (node.text or "").strip()
+    try:
+        if children:
+            if text or [child.tag for child in children] != ["min", "max"] or any(child.attrib for child in children):
+                raise ValueError("Unexpected nested compatibility")
+            return release_module.directory_compatibility((children[0].text or "").strip(), (children[1].text or "").strip())
+        return release_module.compatibility_text(text)
+    except ValueError as error:
+        raise ValueError("Invalid release compatibility (" + str(error) + "): " + tag)
 
 
 def assemble(releases, assets):
@@ -46,9 +75,9 @@ def assemble(releases, assets):
         entry = versions[0]
         if entry.findtext("num") != version or entry.findtext("download_url") != BASE + "/releases/download/" + tag + "/" + archive:
             raise ValueError("Release identity mismatch: " + tag)
-        bounds = [entry.findtext("compatibility/" + key, "") for key in ("min", "max")]
-        if not all(re.fullmatch(SEMVER, value) for value in bounds) or tuple(map(int, bounds[0].split("."))) > tuple(map(int, bounds[1].split("."))):
-            raise ValueError("Invalid release compatibility: " + tag)
+        bounds = compatibility(entry, tag)
+        entry.find("compatibility").clear()
+        entry.find("compatibility").text = bounds
         license_text = root.findtext("license") or entry.findtext("license")
         if not license_text or version in entries:
             raise ValueError("Missing license or duplicate version: " + tag)

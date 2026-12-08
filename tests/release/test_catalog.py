@@ -20,20 +20,35 @@ class CatalogTest(unittest.TestCase):
         self.bodies = {}
         for release in self.releases:
             tag = release["tag_name"]
-            version = tag[1:]
-            root = ET.parse(ROOT / "ticketmailer.xml").getroot()
-            versions = root.find("versions")
-            entry = copy.deepcopy(versions[0])
-            entry.find("num").text = version
             # Published compatibility is fixture data, not the current catalog head.
-            entry.find("compatibility/min").text = "11.0.0"
-            entry.find("compatibility/max").text = "11.0.99" if version == "2.5.0" else "11.99.99"
-            entry.find("download_url").text = catalog.BASE + "/releases/download/" + tag + "/ticketmailer-" + version + ".tar.gz"
-            versions.clear()
-            versions.append(entry)
-            self.bodies[tag] = {"ticketmailer.xml": ET.tostring(root),
-                                "ticketmailer-" + version + ".tar.gz": b"package fixture"}
-            self.rehash(tag)
+            # 2.5.0 shipped the GLPI 11.0 line only; the older entries covered all of GLPI 11.
+            self.publish_legacy(tag, "11.0.0", "11.0.99" if tag == "v2.5.0" else "11.99.99")
+
+    def document(self, version):
+        """Single-release catalog asset built from the published metadata fields."""
+        root = ET.parse(ROOT / "ticketmailer.xml").getroot()
+        versions = root.find("versions")
+        entry = copy.deepcopy(versions[0])
+        entry.find("num").text = version
+        entry.find("download_url").text = (catalog.BASE + "/releases/download/v" + version
+                                           + "/ticketmailer-" + version + ".tar.gz")
+        versions.clear()
+        versions.append(entry)
+        return root
+
+    def publish(self, tag, document):
+        bodies = {"ticketmailer.xml": ET.tostring(document),
+                  "ticketmailer-" + tag[1:] + ".tar.gz": b"package fixture"}
+        self.bodies[tag] = bodies
+        self.rehash(tag)
+
+    def publish_legacy(self, tag, min_glpi, max_glpi):
+        document = self.document(tag[1:])
+        node = document.find("versions/version/compatibility")
+        node.clear()
+        ET.SubElement(node, "min").text = min_glpi
+        ET.SubElement(node, "max").text = max_glpi
+        self.publish(tag, document)
 
     def rehash(self, tag):
         bodies = self.bodies[tag]
@@ -109,12 +124,53 @@ class CatalogTest(unittest.TestCase):
         self.assertEqual(result.findtext("logo"), ET.parse(ROOT / "ticketmailer.xml").findtext("logo"))
         self.assertTrue((ROOT / "public/img/logo.png").is_file())
 
-    def test_history_is_sorted_and_preserves_published_compatibility(self):
+    def test_history_is_sorted_and_normalizes_published_compatibility(self):
+        original = copy.deepcopy(self.bodies)
         self.releases.reverse()
         versions = ET.fromstring(self.build()).findall("versions/version")
         self.assertEqual([v.findtext("num") for v in versions], ["2.5.0", "2.4.0", "2.3.2"])
-        self.assertEqual([v.findtext("compatibility/max") for v in versions],
-                         ["11.0.99", "11.99.99", "11.99.99"])
+        # Legacy nested bounds become one scalar range and keep their GLPI lines.
+        self.assertEqual([v.findtext("compatibility") for v in versions],
+                         ["~11.0.0", "~11.0", "~11.0"])
+        for version in versions:
+            self.assertEqual(list(version.find("compatibility")), [])
+        self.assertEqual(self.bodies, original)
+
+    def test_scalar_compatibility_is_canonicalized(self):
+        for text, expected in ((" ~11.0.0||~12.0.0 ", "~11.0.0 || ~12.0.0"),
+                               ("~11.0.0", "~11.0.0")):
+            with self.subTest(text=text):
+                document = self.document("2.4.0")
+                document.find("versions/version/compatibility").text = text
+                self.publish("v2.4.0", document)
+                versions = ET.fromstring(self.build()).findall("versions/version")
+                self.assertEqual(versions[1].findtext("compatibility"), expected)
+
+    def test_invalid_published_compatibility_is_rejected(self):
+        for text in (">=11.0.0", "~11", "~11.0.0 || ~11.0.0", ""):
+            with self.subTest(text=text):
+                document = self.document("2.4.0")
+                document.find("versions/version/compatibility").text = text
+                self.publish("v2.4.0", document)
+                with self.assertRaises(ValueError):
+                    self.build()
+        for min_glpi, max_glpi in (("12.0.0", "11.0.0"), ("11.0.0", "12.0.50")):
+            with self.subTest(min_glpi=min_glpi, max_glpi=max_glpi):
+                self.publish_legacy("v2.4.0", min_glpi, max_glpi)
+                with self.assertRaises(ValueError):
+                    self.build()
+
+    def test_checked_in_catalog_is_a_fixed_point_of_its_published_entries(self):
+        target = ROOT / "ticketmailer.xml"
+        entries = ET.parse(target).getroot().findall("versions/version")
+        releases = [dict(tag_name="v" + entry.findtext("num"), draft=False, prerelease=False) for entry in entries]
+        for entry, release in zip(entries, releases):
+            document = self.document(entry.findtext("num"))
+            versions = document.find("versions")
+            versions.clear()
+            versions.append(copy.deepcopy(entry))
+            self.publish(release["tag_name"], document)
+        self.assertEqual(target.read_bytes(), catalog.assemble(releases, self.bodies.__getitem__))
 
     def test_drafts_prereleases_and_nonstable_tags_are_not_downloaded(self):
         self.releases += [dict(tag_name="v9.0.0", draft=True, prerelease=False),
@@ -134,7 +190,7 @@ class CatalogTest(unittest.TestCase):
     def test_wrong_version_download_and_invalid_bounds_are_rejected(self):
         original = self.bodies["v2.4.0"]["ticketmailer.xml"]
         for path, value in (("num", "9.0.0"), ("download_url", "https://example.com/evil"),
-                            ("compatibility/max", "10.0.0")):
+                            ("compatibility", ">=10.0.0")):
             with self.subTest(path=path):
                 root = ET.fromstring(original)
                 root.find("versions/version/" + path).text = value
