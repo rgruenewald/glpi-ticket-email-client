@@ -18,7 +18,7 @@ The bootstrap SHA is ignored after the first managed release.
 
 Runtime metadata advertises GLPI 11.0.0 through 12.0.99. GLPI 12.0.x is primary;
 GLPI 11.0.x remains supported. GLPI 10 is not supported (ADR 0002). The packaged
-integration matrix targets GLPI 12.0.2 and 11.0.8 / PHP 8.5 in separate disposable
+integration matrix targets GLPI 12.0.3 and 11.0.14 / PHP 8.5 in separate disposable
 instances; unit CI covers PHP 8.2–8.5. A configured target is not proof of a
 completed test. Consult the private run evidence for actual results. PHP 8.2 is
 the plugin language minimum; GLPI host requirements also apply.
@@ -43,6 +43,13 @@ marketplace submission is authorized merely by running local checks.
 
 ## Daily process
 
+- Routine dependency maintenance covers npm, Composer and the reviewed
+dev/test image pins (PHP, Composer, MariaDB, Mailpit) plus the GLPI patch pins in
+`scripts/toolchain.env`. Patch releases stay inside the pinned GLPI minor series
+(12.0.x primary, 11.0.x supported) and require the official release archive hash,
+the upstream release notes and a successful packaged integration of both pinned
+versions. GLPI minor series, advertised range and compatibility matrix do not
+change as part of routine maintenance.
 - For development, run `make ci` or `./scripts/ci all` (PHP matrix 8.2–8.5,
   dependency audits, local CodeQL, score.sh, UI performance, and disposable GLPI
   integration). Before a release dry-run, do not additionally run this identical
