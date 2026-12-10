@@ -10,7 +10,7 @@ case "$shards:$shard" in
   1:1|2:1|2:2) ;;
   *) echo "Invalid E2E shard" >&2; exit 1 ;;
 esac
-prefix="glpi-${RELEASE_GLPI_VERSION:-12.0.2}"
+prefix="glpi-${RELEASE_GLPI_VERSION:-12.0.3}"
 if [ "$shards" -gt 1 ]; then prefix="$prefix-shard-$shard"; fi
 timed "$prefix-package-verify" python3 scripts/release/release.py verify --out "$asset_dir"
 version=$(tr -d '\n' < VERSION)
@@ -67,7 +67,7 @@ export TICKETMAILER_BASE_URL="http://$(compose port glpi 80)"
 export TICKETMAILER_MAIL_URL="http://$(compose port mailpit 8025)"
 # Record the actual installed runtime, not just the build argument.
 compose exec -T --user www-data glpi php bin/console --version | tee "$tmp/runtime-version.txt"
-grep -Fxq "GLPI CLI ${RELEASE_GLPI_VERSION:-12.0.2}" "$tmp/runtime-version.txt"
+grep -Fxq "GLPI CLI ${RELEASE_GLPI_VERSION:-12.0.3}" "$tmp/runtime-version.txt"
 if [ -n "${TICKETMAILER_E2E_REPORT_DIR:-}" ]; then
   cp "$tmp/runtime-version.txt" "$TICKETMAILER_E2E_REPORT_DIR/runtime-version.txt"
 fi

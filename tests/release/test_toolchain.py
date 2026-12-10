@@ -29,8 +29,8 @@ class ToolchainTest(unittest.TestCase):
 
     def test_runtime_matrix_and_pins_agree(self):
         pins = dict(line.split('=', 1) for line in (ROOT / 'scripts/toolchain.env').read_text().splitlines() if line and not line.startswith('#'))
-        self.assertEqual(pins['GLPI_PRIMARY'], '12.0.2')
-        self.assertEqual(pins['GLPI_SUPPORTED'], '11.0.8')
+        self.assertEqual(pins['GLPI_PRIMARY'], '12.0.3')
+        self.assertEqual(pins['GLPI_SUPPORTED'], '11.0.14')
         image = (ROOT / 'docker/glpi/Dockerfile').read_text()
         compose = (ROOT / 'scripts/release/compose.yml').read_text()
         for name in ('GLPI_PRIMARY', 'GLPI_PRIMARY_SHA256'):
@@ -51,7 +51,7 @@ class ToolchainTest(unittest.TestCase):
         integration = (ROOT / 'scripts/release/integration.sh').read_text()
         self.assertIn('exec -T --user www-data glpi php bin/console --version', integration)
         self.assertIn('files/_log/php-errors.log', integration)
-        self.assertIn('grep -Fxq "GLPI CLI ${RELEASE_GLPI_VERSION:-12.0.2}"', integration)
+        self.assertIn('grep -Fxq "GLPI CLI ${RELEASE_GLPI_VERSION:-12.0.3}"', integration)
 
     def test_dev_and_release_service_images_match(self):
         images = []

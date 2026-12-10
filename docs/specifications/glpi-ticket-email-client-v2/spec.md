@@ -39,7 +39,7 @@ This contract supersedes conflicting parts of `docs/archive/contracts/ticket-mai
 ## Target compatibility
 
 - GLPI 12.0.x is primary; GLPI 11.0.x remains supported. GLPI 10 is not supported. This supersedes the original GLPI 11-only scope (ADR 0002).
-- Packaged integration targets GLPI 12.0.2 and 11.0.8 separately. Actual completed runs, not the target matrix, establish verification.
+- Packaged integration targets GLPI 12.0.3 and 11.0.14 separately. Actual completed runs, not the target matrix, establish verification.
 - PHP 8.2+ is the plugin language floor; meet the host GLPI PHP requirements as well.
 - Existing GLPI SMTP configuration and direct `GLPIMailer` transport path.
 
@@ -163,7 +163,7 @@ All new user-facing labels, error text, policy labels, and incomplete-send state
 8. Ticket reader can see BCC/download; non-reader cannot. SMTP visible headers contain no BCC.
 9. Locale parity and migration field presence.
 
-## Required runtime verification: GLPI 12.0.2 and 11.0.8 + Mailpit
+## Required runtime verification: GLPI 12.0.3 and 11.0.14 + Mailpit
 
 - Verify the source-proven `timeline_answer_actions` descriptor replacement in both target runtimes. The original source evidence was GLPI 11.0.8.
 - Send a rich email with To/CC/BCC, normal attachment, and inline image. Mailpit has exactly one message with expected envelope/body/attachments and no BCC visible header.

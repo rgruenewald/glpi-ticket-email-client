@@ -2,8 +2,8 @@
 
 ## Scope and safety
 
-Disposable development instance: GLPI 12.0.2, PHP 8.5, MariaDB 10.11 and Mailpit.
-The packaged CI also targets GLPI 11.0.8 in a separate disposable instance. GLPI 10 is not supported. Target versions are not proof of completed tests; consult run evidence. GLPI listens on
+Disposable development instance: GLPI 12.0.3, PHP 8.5, MariaDB 10.11 and Mailpit.
+The packaged CI also targets GLPI 11.0.14 in a separate disposable instance. GLPI 10 is not supported. Target versions are not proof of completed tests; consult run evidence. GLPI listens on
 http://127.0.0.1:8080 and Mailpit on http://127.0.0.1:8025. No database or SMTP
 port is published. No SMTP relay or forwarding is configured.
 
