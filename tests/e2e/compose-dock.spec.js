@@ -578,8 +578,13 @@ test('mobile history and draft toggle keeps text, caret, recipients, attachment,
   const start = await page.evaluate(() => scrollY);
   // Use the ticket surface, not the editor iframe, as the wheel target.
   await close.hover();
-  // Scroll the ticket to the last action without submitting the form.
-  await page.mouse.wheel(0, 1600);
+  // Wheel events can be applied in smaller steps than the requested delta.
+  // Scroll the actual ticket until the last action is reachable, without focusing it.
+  for (let step = 0; step < 8 && !(await hitTarget(send)); step++) {
+    const offset = await page.evaluate(() => scrollY);
+    await page.mouse.wheel(0, 600);
+    await expect.poll(() => page.evaluate(() => scrollY)).toBeGreaterThan(offset);
+  }
   await expect.poll(() => hitTarget(send)).toBe(true);
   await expect.poll(() => hitTarget(close)).toBe(true);
   const draftScroll = await page.evaluate(() => scrollY);
