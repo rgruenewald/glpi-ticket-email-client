@@ -621,3 +621,11 @@ msgstr "Die E-Mail konnte nicht gesendet werden."
 #: front/compose.php front/send.php inc/timelineaction.class.php
 msgid "Email reply"
 msgstr "E-Mail antworten"
+
+#: templates/compose_modal.html.twig
+msgid "Timeline"
+msgstr "Verlauf"
+
+#: templates/compose_modal.html.twig
+msgid "Draft"
+msgstr "Entwurf"

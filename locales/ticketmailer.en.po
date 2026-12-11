@@ -621,3 +621,11 @@ msgstr "Unable to send email."
 #: front/compose.php front/send.php inc/timelineaction.class.php
 msgid "Email reply"
 msgstr "Email reply"
+
+#: templates/compose_modal.html.twig
+msgid "Timeline"
+msgstr "Timeline"
+
+#: templates/compose_modal.html.twig
+msgid "Draft"
+msgstr "Draft"

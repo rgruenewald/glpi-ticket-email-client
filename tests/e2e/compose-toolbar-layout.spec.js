@@ -1,5 +1,5 @@
 const { test, expect } = require('@playwright/test');
-const { compose } = require('./status-helpers');
+const { compose, useComposeModalFallback } = require('./status-helpers');
 let ticket;
 test.beforeEach(() => {
   ticket = JSON.parse(compose('exec', '-T', '--user', 'www-data', 'glpi', 'php', '/usr/local/bin/e2e-fixture.php', 'basic')).ticket;
@@ -13,6 +13,7 @@ for (const width of [1440, 390]) {
     await page.locator('#login_password').fill('glpi');
     await page.locator('[name=submit]').click();
     await page.goto('/front/ticket.form.php?id=' + ticket);
+    await useComposeModalFallback(page);
     await page.locator('.ticketmailer-action-reply').click();
     const modal = page.locator('[data-ticketmailer-compose-modal][id$=_email]');
     const email = modal.locator('.ticketmailer-mail-row--followup-meta');

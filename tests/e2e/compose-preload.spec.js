@@ -1,5 +1,5 @@
 const { test, expect } = require('@playwright/test');
-const { compose } = require('./status-helpers');
+const { compose, useComposeModalFallback } = require('./status-helpers');
 let ticket;
 test.beforeEach(() => {
   ticket = JSON.parse(compose('exec', '-T', '--user', 'www-data', 'glpi', 'php', '/usr/local/bin/e2e-fixture.php', 'basic')).ticket;
@@ -11,12 +11,10 @@ async function login(page) {
   await page.locator('[name=submit]').click();
   await expect(page.locator('#login_name')).toHaveCount(0);
 }
-async function ready(page) {
-  await page.waitForFunction(() => {
-    const form = document.querySelector('[data-ticketmailer-compose-modal][id$=_email] .ticketmailer-compose');
-    const editor = window.tinymce?.get(form?.dataset.editorId);
-    return editor?.initialized && editor.getElement().isConnected;
-  });
+function isEmailCompose(request) {
+  const url = new URL(request.url());
+  return url.pathname.endsWith('/plugins/ticketmailer/front/compose.php')
+    && url.searchParams.get('initial_mode') === 'email';
 }
 for (const viewport of [{width:1440,height:1000},{width:390,height:844}]) {
   test('prepares without opening, retains drafts and editor size ' + viewport.width, async ({page}) => {
@@ -25,57 +23,84 @@ for (const viewport of [{width:1440,height:1000},{width:390,height:844}]) {
     const errors = [];
     const requests = [];
     page.on('pageerror', e => errors.push(e.message));
-    page.on('request', r => { if(r.url().includes('/front/compose.php') && new URL(r.url()).searchParams.get('initial_mode')==='email') requests.push(r); });
-    await page.goto('/front/ticket.form.php?id=' + ticket);
-    await ready(page);
+    page.on('request', request => { if (isEmailCompose(request)) requests.push(request); });
+    const preload = () => Promise.all([
+      page.waitForEvent('requestfinished', isEmailCompose),
+      page.goto('/front/ticket.form.php?id=' + ticket),
+    ]);
+    await preload();
+    await expect(page.locator('.ticketmailer-dock')).toHaveCount(0);
     await expect(page.locator('[data-ticketmailer-compose-modal][id$=_email]')).toBeHidden();
     await expect(page.locator('.modal-backdrop')).toHaveCount(0);
     const url = page.url();
-    await page.locator('.ticketmailer-action-reply').click();
-    const modal = page.locator('[data-ticketmailer-compose-modal][id$=_email]');
-    await expect(modal).toBeVisible();
-    await expect(modal.locator('.tox-tinymce').first()).toBeVisible();
-    const box = await modal.locator('.tox-tinymce').first().boundingBox();
+    const reply = page.locator('.ticketmailer-action-reply');
+    await reply.click();
+    const dock = page.locator('#ticketmailer-dock');
+    await expect(dock).toBeVisible();
+    await expect(page.locator('.modal.show')).toHaveCount(0);
+    await expect(dock.locator('.tox-tinymce').first()).toBeVisible();
+    const box = await dock.locator('.tox-tinymce').first().boundingBox();
     expect(box.width).toBeGreaterThan(200);
-    await modal.locator('[name=subject]').fill('Synthetic retained preload draft');
+    await dock.locator('[name=subject]').fill('Synthetic retained preload draft');
     await page.evaluate(() => {
-      const form=document.querySelector('.modal.show .ticketmailer-compose');
+      const form=document.querySelector('#ticketmailer-dock .ticketmailer-compose');
       tinymce.get(form.dataset.editorId).setContent('<p>Synthetic email draft</p>');
     });
     for(let i=0;i<5;i++) {
-      await modal.locator('[data-delivery-mode][value=internal_note]').check();
-      await expect(modal.locator('[data-ticketmailer-panel=internal_note] form')).toBeVisible();
-      await modal.locator('[data-delivery-mode][value=email]').check();
-      await modal.locator('[name=subject]').focus();
+      await dock.locator('[data-delivery-mode][value=internal_note]').check();
+      await expect(dock.locator('[data-ticketmailer-panel=internal_note] form')).toBeVisible();
+      await dock.locator('[data-delivery-mode][value=email]').check();
+      await dock.locator('[name=subject]').focus();
       await page.keyboard.press('Escape');
-      await expect(modal).toBeHidden();
+      await expect(dock).toBeHidden();
       await page.locator('.ticketmailer-action-reply').click();
     }
-    await expect(modal.locator('[name=subject]')).toHaveValue('Synthetic retained preload draft');
+    await expect(dock.locator('[name=subject]')).toHaveValue('Synthetic retained preload draft');
     expect(await page.evaluate(() => {
-      const form=document.querySelector('.modal.show .ticketmailer-compose');
+      const form=document.querySelector('#ticketmailer-dock .ticketmailer-compose');
       return tinymce.get(form.dataset.editorId).getContent();
     })).toContain('Synthetic email draft');
     expect(page.url()).toBe(url);
     expect(requests).toHaveLength(1);
     expect(errors).toEqual([]);
     // A ticket navigation must not reuse the previous ticket's draft.
-    await page.goto('/front/ticket.form.php?id=' + ticket);
-    await ready(page);
+    await preload();
+    await expect(page.locator('.ticketmailer-dock')).toHaveCount(0);
+    await reply.click();
+    await expect(dock.locator('[name=subject]')).not.toHaveValue('Synthetic retained preload draft');
     expect(requests).toHaveLength(2);
-    await expect(page.locator('[data-ticketmailer-compose-modal][id$=_email] [name=subject]')).not.toHaveValue('Synthetic retained preload draft');
   });
 }
-test('early click shares in-flight preload and retries failed prefetch', async ({page}) => {
-  test.setTimeout(180_000);
+test('early click shares the in-flight preload', async ({ page }) => {
   let requests = 0;
   let release;
   const held = new Promise(resolve => { release = resolve; });
-  const isEmailCompose = request => {
-    const url = new URL(request.url());
-    return url.pathname.endsWith('/plugins/ticketmailer/front/compose.php')
-      && url.searchParams.get('initial_mode') === 'email';
-  };
+  await page.route('**/plugins/ticketmailer/front/compose.php*', async route => {
+    if (isEmailCompose(route.request())) {
+      requests++;
+      await held;
+    }
+    await route.continue();
+  });
+  await login(page);
+  try {
+    await Promise.all([
+      page.waitForRequest(isEmailCompose),
+      page.goto('/front/ticket.form.php?id=' + ticket),
+    ]);
+    await page.locator('.ticketmailer-action-reply').click();
+    await expect(page.locator('#ticketmailer-dock .spinner-border')).toBeVisible();
+  } finally {
+    release();
+  }
+  await expect(page.locator('#ticketmailer-dock .ticketmailer-compose')).toBeVisible();
+  expect(requests).toBe(1);
+});
+
+test('normal dock entry retries a failed prefetch', async ({page}) => {
+  let requests = 0;
+  let release;
+  const held = new Promise(resolve => { release = resolve; });
   // Routing changes Chromium's cache behavior. Set it before the first navigation.
   await page.route('**/plugins/ticketmailer/front/compose.php*', async route => {
     if (!isEmailCompose(route.request())) return route.continue();
@@ -102,19 +127,93 @@ test('early click shares in-flight preload and retries failed prefetch', async (
   } finally {
     release();
   }
-  await ready(page);
-  await expect(page.locator('.modal.show .ticketmailer-compose')).toBeVisible();
+  await expect(page.locator('#ticketmailer-dock .ticketmailer-compose')).toBeVisible();
+  await expect(page.locator('.modal.show')).toHaveCount(0);
   expect(requests).toBe(2);
 });
 
-test('AJAX replacement tears down an open modal', async ({page}) => {
+test('closing a loading modal retry keeps one reachable email draft', async ({page}) => {
+  const first = Promise.withResolvers();
+  const retry = Promise.withResolvers();
+  let requests = 0;
+  await page.route('**/plugins/ticketmailer/front/compose.php*', async route => {
+    if (!isEmailCompose(route.request())) return route.continue();
+    if (++requests === 1) {
+      await first.promise;
+      return route.abort('failed');
+    }
+    await retry.promise;
+    await route.continue();
+  });
+  await page.setViewportSize({width: 1440, height: 1000});
   await login(page);
   await page.goto('/front/ticket.form.php?id=' + ticket);
-  await ready(page);
+  const url = page.url();
+  const reply = page.locator('.ticketmailer-action-reply');
+  const modal = page.locator('[data-ticketmailer-compose-modal][id$=_email]');
+  const dock = page.locator('#ticketmailer-dock');
+  try {
+    await reply.click();
+    await expect(dock.locator('.spinner-border')).toBeVisible();
+    const failed = page.waitForEvent('requestfailed', isEmailCompose);
+    first.resolve();
+    expect((await failed).failure()?.errorText).toBe('net::ERR_FAILED');
+    await expect(modal).toBeVisible();
+    await expect.poll(() => requests).toBe(2);
+    await expect(modal.locator('.ticketmailer-compose')).toHaveCount(0);
+    await modal.locator('.modal-header .btn-close').click();
+    await expect(modal).toBeHidden();
+    await expect(page.locator('.modal-backdrop')).toHaveCount(0);
+    await reply.click();
+  } finally {
+    first.resolve();
+    retry.resolve();
+  }
+  // Whichever host reopened, wait for the real response to mount before counting.
+  const visibleForm = page.locator('.modal.show .ticketmailer-compose, #ticketmailer-dock .ticketmailer-compose');
+  await expect(visibleForm).toBeVisible();
+  const editorId = await visibleForm.getAttribute('data-editor-id');
+  const forms = page.locator(
+    '[data-ticketmailer-compose-modal][id$=_email] .ticketmailer-compose, .ticketmailer-dock .ticketmailer-compose',
+  );
+  await expect(forms).toHaveCount(1);
+  await expect(page.locator('[id="' + editorId + '"]')).toHaveCount(1);
+  await expect(page.locator('[id="' + editorId + '_ifr"]')).toHaveCount(1);
+  await expect(dock).toHaveCount(0);
+
+  const subject = modal.locator('[name=subject]');
+  const body = modal.frameLocator('[id="' + editorId + '_ifr"]').locator('body');
+  await subject.fill('Synthetic modal retry subject');
+  await body.fill('Synthetic modal retry body');
+  await subject.press('Escape');
+  await expect(modal).toBeHidden();
+  await expect(page.locator('.modal-backdrop')).toHaveCount(0);
+  await reply.click();
+  await expect(modal).toBeVisible();
+  await expect(subject).toHaveValue('Synthetic modal retry subject');
+  await expect(body).toHaveText('Synthetic modal retry body');
+  await expect(forms).toHaveCount(1);
+  expect(requests).toBe(2);
+  expect(page.url()).toBe(url);
+});
+
+for (const entry of ['closed dock', 'open modal']) {
+ test('AJAX replacement tears down the ' + entry, async ({page}) => {
+  await login(page);
+  await page.goto('/front/ticket.form.php?id=' + ticket);
+  if (entry === 'open modal') await useComposeModalFallback(page);
   await page.locator('.ticketmailer-action-reply').click();
-  await expect(page.locator('.modal-backdrop')).toHaveCount(1);
+  const container = page.locator(entry === 'open modal' ? '.modal.show' : '#ticketmailer-dock');
+  const form = container.locator('.ticketmailer-compose');
+  await expect(container.locator('iframe.tox-edit-area__iframe').first()).toBeVisible();
+  const editorId = await form.getAttribute('data-editor-id');
+  if (entry === 'closed dock') {
+    await container.locator('.btn-close').click();
+    await expect(page.locator('.ticketmailer-dock')).toBeHidden();
+  } else {
+    await expect(page.locator('.modal-backdrop')).toHaveCount(1);
+  }
   await page.evaluate(() => {
-    const modal=document.querySelector('[data-ticketmailer-compose-modal][id$=_email]');
     const walker=document.createTreeWalker(document.body, NodeFilter.SHOW_COMMENT);
     while(walker.nextNode()) {
       if(walker.currentNode.textContent==='ticketmailer compose owner') {
@@ -124,8 +223,9 @@ test('AJAX replacement tears down an open modal', async ({page}) => {
     $(document).trigger('ajaxComplete');
   });
   await expect(page.locator('[data-ticketmailer-compose-modal][id$=_email]')).toHaveCount(0);
+  await expect(page.locator('.ticketmailer-dock')).toHaveCount(0);
   await expect(page.locator('.modal-backdrop')).toHaveCount(0);
   await expect(page.locator('body')).not.toHaveClass(/modal-open/);
-  const editorCount = await page.evaluate(()=>Object.keys(window.tinymce_editor_configs||{}).filter(id=>tinymce.get(id)?.getElement()?.isConnected===false).length);
-  expect(editorCount).toBe(0);
-});
+  expect(await page.evaluate(id => Boolean(tinymce.get(id)), editorId)).toBe(false);
+ });
+}

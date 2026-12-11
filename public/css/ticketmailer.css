@@ -813,3 +813,227 @@ body.ticketmailer-compose-active .ticketmailer-timeline-action {
         min-height: 3rem;
     }
 }
+
+/* Scope the temporary layout to the dock without changing GLPI preferences. */
+.ticketmailer-docking .sidebar.navbar-vertical :is(#navbar-menu, .navbar-toggler),
+.ticketmailer-docking .skip-links a[href="#navbar-menu"],
+.ticketmailer-dock-tabs > :is(#tabspanel, #tabspanel-select),
+#itil-object-container:has(> .itil-object > .ticketmailer-dock-open) > .itil-footer,
+#itil-object-container > .itil-object:has(> .ticketmailer-dock-open) > .itil-right-side {
+    display: none !important;
+}
+
+/* Below lg, the sidebar is GLPI's top bar; only its navigation is hidden. */
+@media (min-width: 992px) {
+    .ticketmailer-docking .sidebar.navbar-vertical {
+        display: none !important;
+    }
+
+    .ticketmailer-docking .sidebar.navbar-vertical ~ :is(.navbar, .page-wrapper) {
+        margin-inline-start: 0 !important;
+    }
+}
+
+.ticketmailer-dock-tabs > .tab-content {
+    min-width: 0;
+}
+
+/* Anchor the history after the layout snaps to its final width, not mid-transition. */
+.ticketmailer-dock-layout-change :is(.sidebar.navbar-vertical, .sidebar.navbar-vertical ~ .navbar, .page-wrapper, .itil-left-side) {
+    transition: none !important;
+}
+
+.ticketmailer-docking #navigationheader {
+    scroll-margin-top: 4rem;
+}
+
+/* The tracks use the actual available width of the dock, not the viewport. */
+#itil-object-container > .itil-object > .ticketmailer-dock-open {
+    --ticketmailer-dock-height: clamp(24rem, 68dvh, 56rem);
+
+    @media (max-height: 36rem) {
+        --ticketmailer-dock-height: clamp(12rem, 68dvh, 24rem);
+    }
+    container: ticketmailer-workspace / inline-size;
+    /* Override GLPI's Bootstrap width and display utilities. */
+    width: 100%;
+    display: grid !important;
+    grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+    align-content: start;
+    gap: 1rem;
+    min-width: 0;
+    transition: none;
+
+    .ticketmailer-dock-two-panes & {
+        column-gap: .75rem;
+    }
+}
+
+.ticketmailer-docking #navigationheader a:has(> .ti-list-search) {
+    display: none !important;
+}
+
+/* GLPI's invisible pagination controls still occupy space above and below the title. */
+.ticketmailer-docking:not(.ticketmailer-dock-two-panes) #navigationheader > :is(.pagination-left, .pagination-right) > .bs-invisible {
+    display: none;
+}
+
+.ticketmailer-docking:not(.ticketmailer-dock-two-panes) #navigationheader > .navigationheader-title {
+    margin-block-end: 0;
+}
+
+/* In the single-pane workspace GLPI must not size or scroll the ticket column. */
+.ticketmailer-docking:not(.ticketmailer-dock-two-panes) #itil-object-container > .itil-object:has(> .ticketmailer-dock-open) {
+    height: auto;
+    margin-bottom: 0;
+}
+
+.ticketmailer-docking:not(.ticketmailer-dock-two-panes) #itil-object-container .ticketmailer-dock-open {
+    height: auto;
+    overflow: visible;
+}
+
+/* Replace GLPI's reserved native footer space at its desktop breakpoint. */
+.ticketmailer-dock-desktop #itil-object-container > .itil-object:has(> .ticketmailer-dock-open) {
+    height: max(12rem, calc(100dvh - var(--ticketmailer-dock-top) - 1.5rem));
+}
+
+.ticketmailer-dock-desktop .ticketmailer-dock-open {
+    grid-template-rows: minmax(0, 1fr);
+}
+
+.itil-left-side.ticketmailer-dock-open > .itil-timeline {
+    min-width: 0;
+    height: var(--ticketmailer-dock-height);
+    max-height: var(--ticketmailer-dock-height);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    padding-inline-end: .25rem;
+}
+
+@container ticketmailer-workspace (width >= 56rem) {
+    .itil-left-side.ticketmailer-dock-open > .itil-timeline {
+        padding: .5rem;
+        border: 1px solid var(--tblr-border-color, #d9dbde);
+        border-radius: var(--tblr-border-radius, .375rem);
+        background: color-mix(in srgb, var(--tblr-body-bg, #f5f7fb), var(--tblr-border-color, #d9dbde) 35%);
+    }
+}
+
+.ticketmailer-dock {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    height: var(--ticketmailer-dock-height);
+    max-height: var(--ticketmailer-dock-height);
+    overflow: hidden;
+    border: 1px solid var(--tblr-border-color, #d9dbde);
+    border-radius: var(--tblr-border-radius, .375rem);
+    background: var(--tblr-bg-surface, #fff);
+    container: ticketmailer-draft / inline-size;
+}
+
+.ticketmailer-dock-desktop .ticketmailer-dock-open > :is(.itil-timeline, .ticketmailer-dock) {
+    height: 100%;
+    max-height: none;
+    min-height: 0;
+}
+
+.ticketmailer-dock-header {
+    display: flex;
+    flex: 0 0 auto;
+    align-items: center;
+    justify-content: space-between;
+    gap: .5rem;
+    padding: .5rem .5rem .5rem .75rem;
+    border-bottom: 1px solid var(--tblr-border-color, #d9dbde);
+}
+
+.ticketmailer-dock-header > .btn-close {
+    display: var(--ticketmailer-dock-header-close-display, block);
+}
+
+.ticketmailer-timeline-action .ticketmailer-dock-return-focus:focus {
+    /* GLPI suppresses the button outline when the outer document last saw a pointer. */
+    outline: 2px solid var(--tblr-primary, #206bc4) !important;
+    outline-offset: 2px;
+}
+
+.ticketmailer-dock-title {
+    margin: 0;
+    min-width: 0;
+    overflow: hidden;
+    font-size: .9375rem;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.ticketmailer-dock-body {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    padding: .75rem .75rem 1rem;
+}
+
+.ticketmailer-dock-switch {
+    display: none;
+    align-items: stretch;
+    gap: .25rem;
+}
+
+.ticketmailer-dock-switch > [data-panel] {
+    flex: 1 1 0;
+    min-height: 2.5rem;
+}
+
+.ticketmailer-dock-switch > .btn-close {
+    flex: 0 0 2.5rem;
+    box-sizing: border-box;
+    height: auto;
+}
+
+@container ticketmailer-draft (max-width: 29rem) {
+    .ticketmailer-mail-row--followup-meta,
+    [data-ticketmailer-panel="internal_note"] .ticketmailer-note-options > .row {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    [data-ticketmailer-panel="internal_note"] .ticketmailer-note-options > .row > .form-field {
+        grid-column: auto;
+        grid-row: auto;
+    }
+}
+
+@container ticketmailer-workspace (width < 56rem) {
+    .itil-left-side.ticketmailer-dock-open > :is(.itil-timeline, .ticketmailer-dock, .ticketmailer-dock-switch) {
+        grid-column: 1 / -1;
+    }
+
+    .ticketmailer-dock-switch {
+        position: sticky;
+        top: var(--ticketmailer-dock-sticky-top, 0px);
+        z-index: 10;
+        display: flex;
+        padding-block: .25rem;
+        background: var(--tblr-bg-surface, #fff);
+    }
+
+    .itil-left-side.ticketmailer-dock-open > :is(.itil-timeline, .ticketmailer-dock),
+    .ticketmailer-dock-body {
+        height: auto;
+        max-height: none;
+        overflow: visible;
+        overscroll-behavior: auto;
+    }
+
+    /* Resolve workspace width on the grid item, before the nested draft container. */
+    .itil-left-side.ticketmailer-dock-open > .ticketmailer-dock {
+        --ticketmailer-dock-header-close-display: none;
+    }
+
+    .itil-left-side.ticketmailer-dock-open[data-ticketmailer-dock-panel="history"] .ticketmailer-dock,
+    .itil-left-side.ticketmailer-dock-open[data-ticketmailer-dock-panel="draft"] > .itil-timeline {
+        display: none !important;
+    }
+}

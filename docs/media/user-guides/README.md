@@ -18,10 +18,12 @@ All eight images and a half-second contact sheet of the final clip were inspecte
 
 Use only the documented local disposable environment. Read ../../verification/docker-e2e.md first; do not point these scripts at a shared or production runtime. Run from the repository root with the pinned Playwright already available:
 
-- node docs/media/user-guides/capture.cjs
-- node docs/media/user-guides/capture-delivery.cjs
+- `TICKET_ID=476 node docs/media/user-guides/capture.cjs` (replace 476 with an existing synthetic ticket if needed)
+- `node docs/media/user-guides/capture-delivery.cjs`
 
-The first script creates a synthetic ticket, briefly changes the fixture user's UI language for capture, restores the previous value in finally, and records a private raw English video under /tmp/ticketmailer-guide-video. The second creates another synthetic ticket and sends **one real test email to local Mailpit**, including To/CC/BCC and handover.txt, then captures the same sent detail in both languages. It does not send to the internet. Both scripts leave the new synthetic tickets in the development database.
+The first script follows the regular dock path: open the ticket reply, switch Email → Internal note → Email, verify the draft text is retained, and close the dock before opening New email. It captures the current language of the fixture account (use an existing English or German account via `GLPI_USER` and `GLPI_PASSWORD` if needed). It does not create tickets, change language preferences, or submit forms. Screenshots and raw video go into a new temporary directory printed by the script; the published modal assets described above are not overwritten.
+
+The second script is separate: it creates a synthetic ticket and sends **one real test email to local Mailpit**, including To/CC/BCC and handover.txt, then captures the same sent detail in both languages. It does not send to the internet. It leaves the synthetic ticket in the development database.
 
 For the selected capture, export the reviewed excerpt with FFmpeg using -ss 3.1, -t 6.7, -an, -c:v libx264, -pix_fmt yuv420p and -movflags +faststart. On a fresh capture determine trim points again; browser timings vary. Inspect the entire exported clip before replacing the tracked asset.
 

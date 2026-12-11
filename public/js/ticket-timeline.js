@@ -4,7 +4,8 @@
     const COMPOSE_SELECTOR = '.ticketmailer-compose';
     const NATIVE_FORM_SELECTOR = '#new-itilobject-form > .collapse';
     const isFormVisible = (el) => {
-        if (!el) return false;
+        // A non-modal dock must not toggle GLPI's native action controls.
+        if (!el || el.closest('.ticketmailer-dock')) return false;
         const collapse = el.closest('.collapse');
         if (collapse) {
             return collapse.classList.contains('show')
@@ -28,7 +29,7 @@
             action.hidden = nativeActive;
         });
         // GLPI hides both action groups whenever any timeline form opens.
-        if (typeof $ === 'function') {
+        if (typeof $ === 'function' && !document.body.classList.contains('ticketmailer-docking')) {
             const mainActions = $('#itil-footer .main-actions, #right-actions');
             const answerActions = $('#itil-footer .answer-action, #itil-footer .dropdown-toggle-split');
             if (typeof answerActions.toggle === 'function') answerActions.toggle(!composeActive);

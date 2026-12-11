@@ -47,6 +47,7 @@ function plugin_init_ticketmailer(): void
         'public/js/composer.js',
         'public/js/ticket-timeline.js',
         'public/js/compose-modal.js',
+        'public/js/compose-dock.js',
     ];
 
     PluginTicketmailerConfig::applyTimelineOrderForCurrentTicket();

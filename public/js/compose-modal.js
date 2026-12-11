@@ -8,7 +8,7 @@
         const owner = document.createComment('ticketmailer compose owner');
         modal.before(owner);
         document.body.append(modal);
-        state = { pending: null, ready: false, owner };
+        state = { pending: null, owner };
         states.set(modal, state);
         // Keyboard events inside TinyMCE's iframe do not bubble to Bootstrap.
         modal.addEventListener('load', (event) => {
@@ -26,33 +26,33 @@
                 }));
             });
         }, true);
-        state.load = () => {
-            if (state.ready) return Promise.resolve();
+        state.preload = () => {
             if (state.pending) return state.pending;
             state.pending = new Promise((resolve, reject) => {
                 $.ajax({
                     url: modal.dataset.composeUrl,
                     data: { _in_modal: 1 },
                     dataType: 'html',
-                }).done((html) => {
-                    if (!modal.isConnected || !state.owner.isConnected) {
-                        reject(new Error('Detached compose modal')); return;
-                    }
-                    try {
-                        // Execute GLPI's native editor and dropdown setup scripts.
-                        $(modal.querySelector('.modal-body')).html(html);
-                        if (!modal.querySelector('.ticketmailer-compose')) {
-                            throw new Error('Compose form unavailable');
-                        }
-                        state.ready = true;
-                        resolve();
-                    } catch (error) { reject(error); }
-                }).fail(reject);
+                }).done(resolve).fail(reject);
             }).catch((error) => {
                 state.pending = null;
                 throw error;
             });
             return state.pending;
+        };
+        state.load = async (target = modal.querySelector('.modal-body')) => {
+            const html = await state.preload();
+            if (!target.isConnected || !owner.isConnected) throw new Error('Detached composer');
+            if (target.querySelector('.ticketmailer-compose')) return;
+            try {
+                // Execute GLPI's native editor and dropdown setup scripts in their final host.
+                $(target).html(html);
+                if (!target.querySelector('.ticketmailer-compose')) throw new Error('Compose form unavailable');
+                target.dispatchEvent(new Event('ticketmailer:compose-mounted', { bubbles: true }));
+            } catch (error) {
+                state.pending = null;
+                throw error;
+            }
         };
         return state;
     }
@@ -63,12 +63,29 @@
         const modal = document.getElementById(button.dataset.ticketmailerComposeTarget);
         if (!modal) return;
         event.preventDefault();
+        const state = prepare(modal);
+        if (state.usesModal) {
+            showModal(modal, button);
+            return;
+        }
+        const open = new CustomEvent('ticketmailer:compose-open', {
+            bubbles: true, cancelable: true, detail: { trigger: button, load: state.load },
+        });
+        if (modal.dispatchEvent(open)) showModal(modal, button);
+    });
+
+    document.addEventListener('ticketmailer:compose-fallback', (event) => showModal(event.target, event.detail));
+
+    function showModal(modal, button) {
+        const state = prepare(modal);
+        // Claim the modal before loading, even if it is closed before the retry completes.
+        state.usesModal = true;
         bootstrap.Modal.getOrCreateInstance(modal, { keyboard: true }).show(button);
-        prepare(modal).load().catch(() => {
+        state.load().catch(() => {
             // Retain the ACL-protected full-page fallback if loading fails.
             if (modal.isConnected) window.location.assign(modal.dataset.composeUrl);
         });
-    });
+    }
 
     function schedule() {
         states.forEach((state, modal) => {
@@ -89,7 +106,10 @@
             if (state.scheduled) return;
             state.scheduled = true;
             const load = () => {
-                if (modal.isConnected) state.load().catch(() => {});
+                if (!state.owner.isConnected) return;
+                // Dock entries preload only the response. The first open chooses the host.
+                const preload = modal.hasAttribute('data-ticketmailer-dock-entry') ? state.preload : state.load;
+                preload().catch(() => {});
             };
             if (typeof window.requestIdleCallback === 'function') {
                 window.requestIdleCallback(load, { timeout: 2000 });

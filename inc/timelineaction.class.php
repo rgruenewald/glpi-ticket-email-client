@@ -51,6 +51,7 @@ class PluginTicketmailerTimelineAction
         return TemplateRenderer::getInstance()->render('@ticketmailer/compose_modal.html.twig', [
             'modal_name' => $name,
             'title' => self::label(),
+            'dock_entry' => in_array($mode, ['email', 'solution'], true),
             'url' => PluginTicketmailerConfig::getWebDir() . '/front/compose.php?tickets_id='
                 . (int) $ticket->getField('id') . '&initial_mode=' . rawurlencode($mode),
         ]);

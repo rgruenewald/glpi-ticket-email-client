@@ -47,7 +47,7 @@ test('profile lifecycle hides status actions and rejects forged waiting',async({
  sql("UPDATE glpi_profiles SET ticket_status='"+JSON.stringify({1:{4:0,5:0}})+"' WHERE id="+f.users.writer.profile);
  await login(page,f.users.writer.login,f.ownTicket);
  await page.locator('.ticketmailer-action-reply').click();
- const modal=page.locator('[data-ticketmailer-compose-modal]:visible');
+ const modal=page.locator(':is([data-ticketmailer-compose-modal], .ticketmailer-dock):visible');
  await expect(modal.locator('form.ticketmailer-compose')).toBeVisible();
  await expect(modal.locator('[name=set_waiting]')).toHaveCount(0); await expect(modal.locator('[name=set_solved]')).toHaveCount(0);
  const token=await modal.locator('form.ticketmailer-compose [name=_glpi_csrf_token]').inputValue();
