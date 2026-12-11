@@ -1,5 +1,5 @@
 const { test, expect } = require('@playwright/test');
-const { compose } = require('./status-helpers');
+const { compose, useComposeModalFallback } = require('./status-helpers');
 
 async function login(page) {
   await page.goto('/');
@@ -9,21 +9,27 @@ async function login(page) {
   await expect(page.locator('#login_name')).toHaveCount(0);
 }
 
-for (const mode of ['email', 'internal_note']) {
- test('Escape closes compose from the ' + mode + ' editor', async ({ page }) => {
+for (const entry of ['dock', 'fallback modal']) {
+ for (const mode of ['email', 'internal_note']) {
+ test('Escape retains the ' + mode + ' draft in the ' + entry, async ({ page }) => {
   const { ticket } = JSON.parse(compose('exec', '-T', '--user', 'www-data', 'glpi', 'php', '/usr/local/bin/e2e-fixture.php', 'basic'));
   await login(page);
   await page.goto('/front/ticket.form.php?id=' + ticket);
-  await page.locator('.ticketmailer-action-reply').click();
-  const modal = page.locator('[data-ticketmailer-compose-modal][id$=_email]');
-  await modal.locator('[data-delivery-mode][value=' + mode + ']').check();
-  const body = modal.locator('[data-ticketmailer-panel=' + mode + ']').frameLocator('iframe').first().locator('body');
+  if (entry === 'fallback modal') await useComposeModalFallback(page);
+  const reply = page.locator('.ticketmailer-action-reply');
+  await reply.click();
+  const composer = page.locator(entry === 'dock' ? '#ticketmailer-dock' : '[data-ticketmailer-compose-modal][id$=_email]');
+  await composer.locator('[data-delivery-mode][value=' + mode + ']').check();
+  const body = composer.locator('[data-ticketmailer-panel=' + mode + ']').frameLocator('iframe').first().locator('body');
   await body.fill('Synthetic retained text');
   await body.press('Escape');
-  await expect(modal).toBeHidden();
-  await page.locator('.ticketmailer-action-reply').click();
+  await expect(composer).toBeHidden();
+  if (entry === 'dock') await expect(reply).toBeFocused();
+  await reply.click();
+  await expect(composer.locator('[data-delivery-mode][value=' + mode + ']')).toBeChecked();
   await expect(body).toContainText('Synthetic retained text');
  });
+ }
 }
 
 for (const theme of ['light', 'dark']) {

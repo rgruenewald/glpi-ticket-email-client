@@ -373,7 +373,7 @@ test('entity boundaries, recursive grants and profile reply policy protect direc
   sql('UPDATE glpi_plugin_ticketmailer_reply_policies SET mode="hide_native" WHERE entities_id=' + f.entity + ' AND profiles_id=' + f.users.writer.profile);
   expect(policy(f.users.writer.profile)).toEqual({ stored: 'hide_native', effective: 'promoted' });
   sql('UPDATE glpi_profiles_users SET is_recursive=0 WHERE profiles_id=' + f.users.writer.profile);
-  await page.context().clearCookies();
+  await page.goto('/front/logout.php');
   await login(page, f.users.writer.login, 'E2E-local-only-123!');
   const childDenied = await page.goto('/plugins/ticketmailer/front/compose.php?tickets_id=' + f.childTicket);
   expect(childDenied.status()).toBe(403);
@@ -382,7 +382,7 @@ test('entity boundaries, recursive grants and profile reply policy protect direc
   await page.getByRole('button', { name: 'Send', exact: true }).click();
   await expect(page).toHaveURL(/front\/ticket.form.php\?id=/);
   await captured(request, subject);
-  await page.context().clearCookies();
+  await page.goto('/front/logout.php');
   await login(page, f.users.reader.login, 'E2E-local-only-123!');
   const readable = await page.goto('/front/ticket.form.php?id=' + f.ownTicket);
   expect(readable.status()).toBe(200);
@@ -411,7 +411,7 @@ test('native ticket UPDATE is required even with followup permission', async ({ 
   await expect(page.locator('form.ticketmailer-compose')).toBeVisible();
 
   sql('UPDATE glpi_profilerights SET rights=rights & ~2' + profile);
-  await page.context().clearCookies();
+  await page.goto('/front/logout.php');
   await login(page, f.users.writer.login, 'E2E-local-only-123!');
   expect((await page.goto('/front/ticket.form.php?id=' + f.ownTicket)).status()).toBe(200);
   await expect(page.locator('.ticketmailer-action-reply')).toHaveCount(0);

@@ -254,11 +254,11 @@
 		knowledgeModal.addEventListener(
 			"hidden.bs.modal",
 			() => {
-				if (document.contains(knowledgeModal.ticketmailerParentModal)) {
-					window.setTimeout(() => {
+				window.setTimeout(() => {
+					if (knowledgeModal.ticketmailerParentModal?.matches(".modal.show")) {
 						document.body.classList.add("modal-open");
-					}, 100);
-				}
+					}
+				}, 100);
 			},
 			true,
 		);
@@ -1556,15 +1556,16 @@
 										}
 										knowledge.dataset.ticketmailerOpening = "true";
 										var parentModal = delivery.closest(".modal");
-										if (!parentModal) {
+										if (!parentModal && !delivery.closest(".ticketmailer-dock")) {
 											delete knowledge.dataset.ticketmailerOpening;
 											return;
 										}
-										var restoreDialogClosing =
-											preserveModalWhileOpeningKnowledge(parentModal);
+										var restoreDialogClosing = parentModal
+											? preserveModalWhileOpeningKnowledge(parentModal)
+											: () => {};
 										var modalBindAttempts = 0;
 										var bindCurrentKnowledgeModal = () => {
-											document.body.classList.add("modal-open");
+											if (parentModal) document.body.classList.add("modal-open");
 											var knowledgeModal = document.getElementById(
 												"modal_search_knowbaseitem",
 											);
@@ -1579,13 +1580,13 @@
 												return;
 											}
 											delete knowledge.dataset.ticketmailerOpening;
-										restoreDialogClosing();
-										bindKnowledgeModal(
-											knowledgeModal,
-											parentModal,
-											delivery.dataset.knowledgeCopyFailed,
-											delivery.dataset.knowledgeCopySucceeded,
-										);
+											restoreDialogClosing();
+											bindKnowledgeModal(
+												knowledgeModal,
+												parentModal,
+												delivery.dataset.knowledgeCopyFailed,
+												delivery.dataset.knowledgeCopySucceeded,
+											);
 										};
 										bindCurrentKnowledgeModal();
 									},
@@ -1620,5 +1621,6 @@
 		},
 	);
 	document.addEventListener("DOMContentLoaded", initForms);
+	document.addEventListener("ticketmailer:compose-mounted", initForms);
 	$(document).ajaxComplete(initForms);
 })();

@@ -24,7 +24,7 @@ async function open(page, mode='reply') {
   await page.locator('.ticketmailer-action-dropdown .dropdown-toggle-split, .ticketmailer-action-more').click();
  }
  await page.locator('.ticketmailer-action-' + mode).click();
- const modal=page.locator('[data-ticketmailer-compose-modal]:visible');
+ const modal=page.locator(':is([data-ticketmailer-compose-modal], .ticketmailer-dock):visible');
  await expect(modal.locator('[data-ticketmailer-delivery]')).toBeVisible();
  return modal;
 }

@@ -35,11 +35,11 @@ No changes to sending, SMTP, ACLs, schema, strings, GLPI/vendor code or draft pe
 
 ## Reproduction
 
-Use an existing isolated local GLPI fixture with the tested plugin source mounted. Do not point at production.
+Use an existing isolated local GLPI fixture with the tested plugin source mounted. Do not point at production. The current script requires the regular dock: it clicks the ticket reply button, switches Email → Internal note → Email and closes the dock with the visible Close button. It measures from the browser click until the active editor is ready plus two animation frames. These dock timings are not a direct reproduction of the historical modal results above.
 
 ```sh
 PLAYWRIGHT_MODULE=/absolute/path/to/node_modules/playwright \
-BASE_URL=http://127.0.0.1:8080 TICKET_ID=137 SAMPLES=10 \
+BASE_URL=http://127.0.0.1:8080 TICKET_ID=476 SAMPLES=10 \
 node scripts/ui-render-baseline.cjs > /tmp/ui-render-results.json
 ```
 

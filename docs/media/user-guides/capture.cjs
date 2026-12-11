@@ -1,3 +1,71 @@
-const {chromium}=require(process.cwd()+'/node_modules/playwright');const {execFileSync}=require('child_process');const fs=require('fs');
-const root=process.cwd();const dc=(...a)=>execFileSync('docker',['--context','rootless','compose',...a],{encoding:'utf8'});const sql=q=>dc('exec','-T','db','mariadb','-uglpi','-pglpi','--batch','--skip-column-names','glpi','-e',q).trim();
-(async()=>{const f=JSON.parse(dc('exec','-T','--user','www-data','glpi','php','/usr/local/bin/e2e-fixture.php'));const before=sql('SELECT language FROM glpi_users WHERE id=2');const b=await chromium.launch();fs.mkdirSync(root+'/docs/wiki/images/current',{recursive:true});try{for(const lang of ['en','de']){sql("UPDATE glpi_users SET language='"+(lang==='de'?'de_DE':'en_GB')+"' WHERE id=2");const ctx=await b.newContext({viewport:{width:1440,height:1080},recordVideo:lang==='en'?{dir:'/tmp/ticketmailer-guide-video',size:{width:1440,height:1080}}:undefined});const p=await ctx.newPage();await p.goto('http://127.0.0.1:8080/');await p.locator('#login_name').fill('glpi');await p.locator('#login_password').fill('glpi');await p.locator('[name=submit]').click();await p.goto('http://127.0.0.1:8080/front/ticket.form.php?id='+f.ticket);await p.locator('.ticketmailer-action-reply').waitFor();await p.locator('.ticketmailer-action-reply').click();const modal=p.locator('[data-ticketmailer-compose-modal][id$=_email]');await modal.waitFor({state:'visible'});const form=modal.locator('.ticketmailer-compose');await form.locator('input[id$=recipients_to-input]').fill('customer@example.test');await form.locator('input[id$=recipients_cc-input]').fill('support@example.test');await form.locator('[name=subject]').fill(lang==='de'?'Ihr Ersatzgerät ist abholbereit':'Your replacement device is ready');await p.waitForFunction(()=>{const el=document.querySelector('[data-ticketmailer-compose-modal][id$=_email] .ticketmailer-compose');return window.tinymce?.get(el?.dataset.editorId)?.initialized;});await form.locator('iframe').contentFrame().locator('body').fill(lang==='de'?'Guten Tag Alex, Ihr Ersatzgerät ist eingerichtet und abholbereit. Antworten Sie auf diese E-Mail, wenn Sie Hilfe bei der Übergabe benötigen.':'Hello Alex, your replacement device is set up and ready for collection. Please reply to this email if you need help arranging the handover.');await p.waitForTimeout(500);await modal.screenshot({path:root+'/docs/wiki/images/current/compose-'+lang+'.png'});if(lang==='en')console.log('clip-start',await p.evaluate(()=>performance.now()));await p.waitForTimeout(1500);await modal.locator('[data-delivery-mode][value=internal_note]').check();await p.waitForTimeout(1200);await modal.screenshot({path:root+'/docs/wiki/images/current/internal-note-'+lang+'.png'});await p.waitForTimeout(1500);await modal.locator('[data-delivery-mode][value=email]').check();await p.waitForTimeout(1500);console.log(lang,'modal captures ready');await p.goto('http://127.0.0.1:8080/plugins/ticketmailer/front/new.php');await p.locator('[name=subject]').fill(lang==='de'?'Wartungstermin abstimmen':'Arrange a maintenance appointment');console.log(lang,'new page', (await p.locator('body').innerText()).slice(-1200));await p.screenshot({path:root+'/docs/wiki/images/current/new-email-'+lang+'.png',fullPage:true});await ctx.close();}console.log('fixture',f);}finally{sql("UPDATE glpi_users SET language='"+before+"' WHERE id=2");await b.close();}})();
+const { chromium } = require('playwright');
+const { mkdtempSync } = require('node:fs');
+const { tmpdir } = require('node:os');
+const { join } = require('node:path');
+
+// Use an existing synthetic ticket in the documented local test stack.
+const base = 'http://127.0.0.1:8080';
+const ticket = process.env.TICKET_ID;
+
+async function ready(page, mode) {
+  await page.waitForFunction(mode => {
+    const panel = document.querySelector('#ticketmailer-dock [data-ticketmailer-panel=' + mode + ']:not([hidden])');
+    return panel?.getClientRects().length && [...panel.querySelectorAll('textarea')].some(field => {
+      const editor = window.tinymce?.get(field.id);
+      return editor?.initialized && editor.getElement() === field && editor.getBody()?.isConnected;
+    });
+  }, mode);
+}
+
+(async () => {
+  if (!/^[1-9]\d*$/.test(ticket || '')) throw new Error('Set TICKET_ID to an existing synthetic ticket');
+  const output = mkdtempSync(join(tmpdir(), 'ticketmailer-guide-'));
+  console.log('Private capture output:', output);
+  const browser = await chromium.launch();
+  try {
+    const viewport = { width: 1440, height: 1080 };
+    const context = await browser.newContext({ viewport, recordVideo: { dir: output, size: viewport } });
+    const page = await context.newPage();
+    page.setDefaultTimeout(5000);
+    await page.goto(base);
+    await page.locator('#login_name').fill(process.env.GLPI_USER || 'glpi');
+    await page.locator('#login_password').fill(process.env.GLPI_PASSWORD || 'glpi');
+    await page.locator('[name=submit]').click();
+    await page.locator('#login_name').waitFor({ state: 'hidden' });
+    await page.goto(base + '/front/ticket.form.php?id=' + ticket);
+    const lang = /^de/i.test(await page.locator('html').getAttribute('lang') || '') ? 'de' : 'en';
+    const german = lang === 'de';
+    await page.locator('.ticketmailer-action-reply').click();
+    const dock = page.locator('#ticketmailer-dock');
+    await ready(page, 'email');
+    const form = dock.locator('.ticketmailer-compose');
+    await form.locator('input[id$=recipients_to-input]').fill('customer@example.test');
+    await form.locator('input[id$=recipients_cc-input]').fill('support@example.test');
+    await form.locator('[name=subject]').fill(german ? 'Ihr Ersatzgerät ist abholbereit' : 'Your replacement device is ready');
+    const editor = form.frameLocator('iframe.tox-edit-area__iframe').locator('body');
+    const body = german
+      ? 'Guten Tag Alex, Ihr Ersatzgerät ist eingerichtet und abholbereit. Antworten Sie auf diese E-Mail, wenn Sie Hilfe bei der Übergabe benötigen.'
+      : 'Hello Alex, your replacement device is set up and ready for collection. Please reply to this email if you need help arranging the handover.';
+    await editor.fill(body);
+    await dock.screenshot({ path: join(output, 'compose-' + lang + '.png') });
+    console.log('clip-start', await page.evaluate(() => performance.now()));
+    await page.waitForTimeout(1000); // Keep each mode readable in the raw video.
+    await dock.locator('[data-delivery-mode][value=internal_note]').check();
+    await ready(page, 'internal_note');
+    await dock.screenshot({ path: join(output, 'internal-note-' + lang + '.png') });
+    await page.waitForTimeout(1000);
+    await dock.locator('[data-delivery-mode][value=email]').check();
+    await ready(page, 'email');
+    if ((await editor.textContent()).trim() !== body) throw new Error('Email draft not retained');
+    await page.waitForTimeout(1000);
+    await dock.locator('.ticketmailer-dock-header > .btn-close').click();
+    await dock.waitFor({ state: 'detached' });
+    await page.goto(base + '/plugins/ticketmailer/front/new.php');
+    await page.locator('[name=subject]').fill(german ? 'Wartungstermin abstimmen' : 'Arrange a maintenance appointment');
+    await page.screenshot({ path: join(output, 'new-email-' + lang + '.png'), fullPage: true });
+    await context.close();
+    console.log('Captured', lang, 'dock and new email for ticket', ticket, 'without submitting either form');
+  } finally {
+    await browser.close();
+  }
+})().catch(error => { console.error(error.message); process.exitCode = 1; });

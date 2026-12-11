@@ -1,5 +1,9 @@
 <div id="{{ modal_name }}" class="modal" tabindex="-1" aria-labelledby="{{ modal_name }}-title"
-     data-ticketmailer-compose-modal data-compose-url="{{ url }}">
+     data-ticketmailer-compose-modal data-compose-url="{{ url }}"
+     {% if dock_entry %}data-ticketmailer-dock-entry{% endif %}
+     data-dock-history-label="{{ __('Timeline', 'ticketmailer') }}"
+     data-dock-draft-label="{{ __('Draft', 'ticketmailer') }}"
+     data-dock-close-label="{{ __('Close') }}">
     <div class="modal-dialog modal-xl">
         <div class="modal-content">
             <div class="modal-header">

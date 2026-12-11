@@ -8,4 +8,8 @@ async function mailIDs(request) {
  if (!response.ok()) throw new Error('Mailpit unavailable');
  return (await response.json()).messages.map(m=>m.ID).sort();
 }
-module.exports={compose,sql,mailURL,mailIDs};
+// Modal-specific tests exercise the supported fallback, not the normal dock entry.
+async function useComposeModalFallback(page) {
+ await page.locator('[data-ticketmailer-compose-modal][id$=_email]').evaluate(el => el.removeAttribute('data-ticketmailer-dock-entry'));
+}
+module.exports={compose,sql,mailURL,mailIDs,useComposeModalFallback};

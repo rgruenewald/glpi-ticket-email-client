@@ -620,3 +620,11 @@ msgstr ""
 #: front/compose.php front/send.php inc/timelineaction.class.php
 msgid "Email reply"
 msgstr ""
+
+#: templates/compose_modal.html.twig
+msgid "Timeline"
+msgstr ""
+
+#: templates/compose_modal.html.twig
+msgid "Draft"
+msgstr ""
