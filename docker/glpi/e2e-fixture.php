@@ -85,6 +85,11 @@ if ($scenario === 'recipients') {
         }
     }
 }
+if ($scenario === 'file-filter') {
+    for ($i = 1; $i <= 6; ++$i) {
+        addDocument($ticket, 'Ticket', 'E2E_FILTER_' . $i);
+    }
+}
 if ($scenario === 'history') {
     $public = (new ITILFollowup())->add(['itemtype' => 'Ticket', 'items_id' => $ticket, 'content' => 'E2E_PUBLIC_CONTEXT', 'is_private' => 0, '_disablenotif' => true]);
     $private = (new ITILFollowup())->add(['itemtype' => 'Ticket', 'items_id' => $ticket, 'content' => 'E2E_PRIVATE_CONTEXT', 'is_private' => 1, '_disablenotif' => true]);

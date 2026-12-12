@@ -237,6 +237,33 @@ async function captured(request, subject) {
   return (await request.get((process.env.TICKETMAILER_MAIL_URL || 'http://127.0.0.1:8025') + '/api/v1/message/' + found.messages[0].ID)).json();
 }
 
+test('Enter in the ticket file filter never submits a send-ready email', async ({ page, request }) => {
+  const { mailIDs } = require('./status-helpers');
+  const { ticket } = fixture('file-filter');
+  await login(page);
+  await composeMail(page, ticket, 'E2E-filter-' + Date.now());
+  const files = page.locator('[data-history-attachments]');
+  await files.locator('summary').click();
+  const filter = files.getByRole('searchbox');
+  await filter.fill('filter_3');
+  await expect(files.locator('li:visible')).toHaveCount(1);
+  await expect(page.getByRole('button', { name: 'Send email', exact: true })).toBeEnabled();
+  const before = await mailIDs(request);
+  // Detect even an attempted submit without sending mail on a regression.
+  await filter.evaluate(input => {
+    input.form.addEventListener('submit', event => {
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      input.dataset.submitted = 'yes';
+    }, true);
+  });
+  await filter.press('Enter');
+  expect(await filter.getAttribute('data-submitted')).toBeNull();
+  await expect(filter).toBeFocused();
+  expect(sql('SELECT COUNT(*) FROM glpi_plugin_ticketmailer_logs WHERE tickets_id=' + ticket)).toBe('0');
+  expect(await mailIDs(request)).toEqual(before);
+});
+
 test('public history and selected attachment forward without private or unselected data', async ({ page, request }) => {
   const f = fixture('history');
   const subject = 'E2E-history-' + Date.now();

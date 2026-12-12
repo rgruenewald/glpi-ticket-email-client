@@ -46,7 +46,12 @@
             };
             files.addEventListener('change', count);
             count();
-            files.querySelector('input[type=search]')?.addEventListener('input', event => {
+            const filter = files.querySelector('input[type=search]');
+            filter?.addEventListener('keydown', event => {
+                // Enter in this search field must not trigger the form's Send button.
+                if (event.key === 'Enter') event.preventDefault();
+            });
+            filter?.addEventListener('input', event => {
                 const query = event.target.value.trim().toLocaleLowerCase();
                 for (const row of files.querySelectorAll('li')) {
                     row.hidden = !row.textContent.toLocaleLowerCase().includes(query);
