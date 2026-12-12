@@ -152,7 +152,7 @@ msgid "%count hidden recipient(s)"
 msgstr "%count hidden recipient(s)"
 
 msgid "E-Mail antworten"
-msgstr "E-Mail antworten"
+msgstr "Reply by email"
 
 #: templates/compose.html.twig
 msgid "Reply mode"
@@ -629,3 +629,174 @@ msgstr "Timeline"
 #: templates/compose_modal.html.twig
 msgid "Draft"
 msgstr "Draft"
+
+msgid "Only authorized users of the ticket system can see this note."
+msgstr "Only authorized users of the ticket system can see this note."
+
+msgid "Add internal note"
+msgstr "Add internal note"
+
+msgid "Hide editor"
+msgstr "Hide editor"
+
+msgid "Discard changes"
+msgstr "Discard changes"
+
+msgid "Discard unsaved changes in this editor?"
+msgstr "Discard unsaved changes in this editor?"
+
+msgid "Status afterwards"
+msgstr "Status afterwards"
+
+msgid "Unchanged"
+msgstr "Unchanged"
+
+msgid "Waiting"
+msgstr "Waiting"
+
+msgid "Send email"
+msgstr "Send email"
+
+msgid "Create ticket and send"
+msgstr "Create ticket and send"
+
+msgid "GLPI creates a ticket first, then sends the email."
+msgstr "GLPI creates a ticket first, then sends the email."
+
+msgid "Templates and knowledge base"
+msgstr "Templates and knowledge base"
+
+msgid "Sending options"
+msgstr "Sending options"
+
+msgid "Include public history as text"
+msgstr "Include public history as text"
+
+msgid "Private notes are excluded. Select files separately."
+msgstr "Private notes are excluded. Select files separately."
+
+msgid "Preview public history"
+msgstr "Preview public history"
+
+msgid "Preview unavailable. Try again."
+msgstr "Preview unavailable. Try again."
+
+msgid "Ticket files"
+msgstr "Ticket files"
+
+msgid "Filter files"
+msgstr "Filter files"
+
+msgid "Public followup"
+msgstr "Public followup"
+
+msgid "Attach files"
+msgstr "Attach files"
+
+msgid "Remove attachment"
+msgstr "Remove attachment"
+
+msgid "Ticket #%d created. Email sent."
+msgstr "Ticket #%d created. Email sent."
+
+msgid "Ticket #%d created. Email could not be sent."
+msgstr "Ticket #%d created. Email could not be sent."
+
+msgid "Ticket #%d created. Email sent, but the timeline is incomplete. Do not send again."
+msgstr "Ticket #%d created. Email sent, but the timeline is incomplete. Do not send again."
+
+msgid "Email delivery log"
+msgstr "Email delivery log"
+
+msgid "Date and time"
+msgstr "Date and time"
+
+msgid "Delivery (SMTP)"
+msgstr "Delivery (SMTP)"
+
+msgid "Recorded"
+msgstr "Recorded"
+
+msgid "Not recorded"
+msgstr "Not recorded"
+
+msgid "Unconfirmed"
+msgstr "Unconfirmed"
+
+msgid "The mail server accepted the email. The timeline entry was recorded."
+msgstr "The mail server accepted the email. The timeline entry was recorded."
+
+msgid "The mail server accepted the email, but the timeline entry is incomplete. Do not send again. Check the ticket timeline."
+msgstr "The mail server accepted the email, but the timeline entry is incomplete. Do not send again. Check the ticket timeline."
+
+msgid "The mail server accepted the email. The timeline entry is still pending. Do not send again."
+msgstr "The mail server accepted the email. The timeline entry is still pending. Do not send again."
+
+msgid "Sending is not confirmed. Check the log before trying again."
+msgstr "Sending is not confirmed. Check the log before trying again."
+
+msgid "No delivery attempts for this ticket."
+msgstr "No delivery attempts for this ticket."
+
+msgid "Technical details"
+msgstr "Technical details"
+
+msgid "Log entry"
+msgstr "Log entry"
+
+msgid "Followup ID"
+msgstr "Followup ID"
+
+msgid "Message-ID"
+msgstr "Message-ID"
+
+msgid "The followup was created. Check the ticket documents."
+msgstr "The followup was created. Check the ticket documents."
+
+msgid "Followup creation failed."
+msgstr "Followup creation failed."
+
+msgid "Template assignment saved."
+msgstr "Template assignment saved."
+
+msgid "Could not save this template. Check your selection."
+msgstr "Could not save this template. Check your selection."
+
+msgid "Global settings saved."
+msgstr "Global settings saved."
+
+msgid "Saving this section will discard unsaved changes in other sections. Continue?"
+msgstr "Saving this section will discard unsaved changes in other sections. Continue?"
+
+msgid "Replies and timeline"
+msgstr "Replies and timeline"
+
+msgid "The waiting status only takes effect when the reply is sent. Timeline order applies to all tickets."
+msgstr "The waiting status only takes effect when the reply is sent. Timeline order applies to all tickets."
+
+msgid "Choose which actions appear as buttons on the ticket. Other actions stay in the GLPI menu."
+msgstr "Choose which actions appear as buttons on the ticket. Other actions stay in the GLPI menu."
+
+msgid "Save global settings"
+msgstr "Save global settings"
+
+msgid "Template by entity"
+msgstr "Template by entity"
+
+msgid "Without its own template, an entity can inherit one from a parent entity."
+msgstr "Without its own template, an entity can inherit one from a parent entity."
+
+msgid "No template"
+msgstr "No template"
+
+msgid "Inherited from %s"
+msgstr "Inherited from %s"
+
+msgid "Inherit from parent"
+msgstr "Inherit from parent"
+
+msgid "Save for %s"
+msgstr "Save for %s"
+
+msgid "Resize timeline and draft. Use arrow keys or drag. Double-click or press Enter to reset."
+msgstr "Resize timeline and draft. Use arrow keys or drag. Double-click or press Enter to reset."

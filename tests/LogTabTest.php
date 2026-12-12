@@ -87,6 +87,24 @@ final class LogTabTest extends TestCase
 
         $result = $tab->getTabNameForItem($ticket);
 
-        $this->assertSame('Sent emails', $result);
+        $this->assertSame('Email delivery log', $result);
+    }
+
+    #[Test]
+    public function delivery_and_timeline_results_are_distinct(): void
+    {
+        foreach ([
+            ['pending', 'pending', 'Unconfirmed', 'Pending', 'warning', 'Check the log'],
+            ['failed', 'pending', 'Failed', 'Not recorded', 'danger', 'Unable to send email.'],
+            ['sent', 'pending', 'Sent', 'Pending', 'warning', 'Do not send again.'],
+            ['sent', 'failed', 'Sent', 'Failed', 'danger', 'Do not send again.'],
+            ['sent', 'recorded', 'Sent', 'Recorded', 'success', 'mail server accepted'],
+        ] as [$smtp, $timeline, $delivery, $history, $tone, $guidance]) {
+            $result = PluginTicketmailerLogTab::outcome($smtp, $timeline);
+            self::assertSame($delivery, $result['smtp']);
+            self::assertSame($history, $result['timeline']);
+            self::assertSame($tone, $result['tone']);
+            self::assertStringContainsString($guidance, $result['message']);
+        }
     }
 }

@@ -6,7 +6,7 @@
 class PluginTicketmailerHistory
 {
     /**
-     * @return list<array{id:int, filename:string, mime:string, preview_url:string}>
+     * @return list<array{id:int, filename:string, mime:string, preview_url:string, origin:string, size:string, date:string}>
      */
     public static function availableAttachments(Ticket $ticket): array
     {
@@ -45,7 +45,7 @@ class PluginTicketmailerHistory
             // Keep source order, including ties in the final filename sort.
             foreach ($ids as $items_id) {
                 foreach ($links_by_item[$items_id] ?? [] as $documents_id) {
-                    $documents[$documents_id] = true;
+                    $documents[$documents_id] ??= $itemtype;
                 }
             }
         }
@@ -64,6 +64,10 @@ class PluginTicketmailerHistory
                 'id' => $documents_id,
                 'filename' => self::filename($document),
                 'mime' => (string) ($document->getField('mime') ?: 'application/octet-stream'),
+                'origin' => $documents[$documents_id] === 'Ticket'
+                    ? __('Ticket', 'ticketmailer') : __('Public followup', 'ticketmailer'),
+                'date' => (string) $document->getField('date_creation'),
+                'size' => number_format((int) filesize($path) / 1024, 1) . ' KiB',
                 'preview_url' => PluginTicketmailerConfig::getWebDir() . '/front/history_attachment.php'
                     . '?tickets_id=' . (int) $ticket->getField('id')
                     . '&documents_id=' . $documents_id,

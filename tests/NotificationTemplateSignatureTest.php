@@ -272,9 +272,10 @@ final class NotificationTemplateSignatureDatabase
     }
 
     /** @param array<string, mixed> $values @param array{entities_id:int} $where */
-    public function updateOrInsert(string $table, array $values, array $where): void
+    public function updateOrInsert(string $table, array $values, array $where): bool
     {
         $this->rows[$where['entities_id']] = array_merge($this->rows[$where['entities_id']] ?? [], $values);
+        return true;
     }
 }
 
@@ -468,7 +469,8 @@ final class NotificationTemplateSignatureTest extends TestCase
         ];
         NotificationTemplate::$templates[20] = ['id' => 20, 'itemtype' => Ticket::class];
 
-        PluginTicketmailerConfig::saveNotificationTemplateAssignment(7, 20);
+        self::assertTrue(PluginTicketmailerConfig::saveNotificationTemplateAssignment(7, 20));
+        self::assertFalse(PluginTicketmailerConfig::saveNotificationTemplateAssignment(7, 999));
 
         self::assertSame(20, $this->database->rows[7]['notificationtemplates_id']);
         self::assertSame('<p>Legacy</p>', $this->database->rows[7]['signature_html']);

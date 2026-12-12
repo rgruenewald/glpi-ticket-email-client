@@ -474,6 +474,7 @@
 		}
 
 		function render() {
+			if (clear) clear.hidden = !recipients.length && !input.value;
 			value.value = recipients.map((recipient) => recipient.email).join(", ");
 			validateRecipients();
 			chips.replaceChildren();
@@ -648,6 +649,7 @@
 			input.focus();
 		});
 		input.addEventListener("input", () => {
+            if (clear) clear.hidden = !recipients.length && !input.value;
             ++requestId;
             hideSuggestions();
 			++requestId;
@@ -696,7 +698,7 @@
 
 	function initAttachments(form) {
 		var input = form.querySelector(".ticketmailer-file");
-		var list = form.querySelector(".ticketmailer-attachments");
+		var list = form.querySelector("[data-uploads]");
 		var drop = form.querySelector("[data-attachment-drop]");
 		var choose = form.querySelector(".ticketmailer-choose-files");
 		if (!input || !list) {
@@ -708,6 +710,16 @@
 		}
 
 		var queue = [];
+		var nextIndex = list.children.length;
+		function allowRemoval(item) {
+			const remove = document.createElement('button');
+			remove.type = 'button';
+			remove.className = 'btn btn-link text-danger';
+			remove.textContent = form.dataset.removeAttachment;
+			remove.addEventListener('click', () => item.remove());
+			item.append(remove);
+		}
+		Array.from(list.children).forEach(allowRemoval);
 		var busy = false;
 		var bytesLabel = form.dataset.i18nBytes || "bytes";
 		var uploadFailedLabel = form.dataset.i18nUploadFailed || "Upload failed.";
@@ -757,8 +769,7 @@
 						xhr.status < 300 &&
 						(data.path || data.stored)
 					) {
-						var idx =
-							list.querySelectorAll('input[name^="attachments"]').length / 5;
+						var idx = nextIndex++;
 						var li = document.createElement("li");
 						li.textContent =
 							data.filename + " (" + data.size + " " + bytesLabel + ")";
@@ -774,6 +785,7 @@
 						hidden("path", data.stored || data.path || "");
 						hidden("filename", data.filename || "");
 						hidden("mime", data.mime || "");
+						allowRemoval(li);
 						list.appendChild(li);
 					} else {
 						showError(data.error || uploadFailedLabel);
@@ -1133,6 +1145,8 @@
 		if (newConversation && subjectMarker) {
 			var updateSubjectMarker = () => {
 				subjectMarker.hidden = newConversation.checked;
+                const warning = form.querySelector('[data-routing-warning]');
+                if (warning) warning.hidden = !newConversation.checked;
 			};
 			newConversation.addEventListener("change", updateSubjectMarker);
 			updateSubjectMarker();

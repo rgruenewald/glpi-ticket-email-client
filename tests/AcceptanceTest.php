@@ -628,8 +628,12 @@ final class AcceptanceTest extends TestCase
         $this->assertStringNotContainsString('Users can change it before sending.', $config);
         $this->assertStringContainsString('saveNotificationTemplateAssignment', $config);
         $this->assertStringContainsString('notificationTemplateAssignmentForEntity', $config);
-        $this->assertStringContainsString("'on_change'", $config);
-        $this->assertStringContainsString('this.form.submit()', $config);
+        $this->assertStringNotContainsString("'on_change'", $config);
+        $this->assertStringNotContainsString('this.form.submit()', $config);
+        $this->assertStringContainsString("'save_global_settings'", $config);
+        $this->assertStringContainsString("'Save for %s'", $config);
+        $this->assertStringContainsString("'Inherit from parent'", $config);
+        $this->assertSame(2, substr_count($config, 'type="submit"'));
         $this->assertStringNotContainsString('addEventListener', $config);
         $this->assertStringNotContainsString("__('Action')", $config);
     }

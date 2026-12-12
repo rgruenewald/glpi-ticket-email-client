@@ -35,7 +35,8 @@ async function fillNote(panel) {
 async function fillEmail(modal, subject) {
  const form=modal.locator('form.ticketmailer-compose');
  const to=form.getByRole('combobox',{name:'To',exact:true});
- await to.locator('..').locator('.ticketmailer-recipient-clear').click();
+ const clear = to.locator('..').locator('.ticketmailer-recipient-clear');
+ if (await clear.isVisible()) await clear.click();
  await to.fill('status@example.test'); await to.press('Enter');
  await form.locator('[name=subject]').fill(subject);
  await form.frameLocator('iframe[id^=ticketmailer-body-html]').locator('body').fill('Synthetic status test');
@@ -63,8 +64,8 @@ for (const status of [1,4,5]) {
   const form=await fillEmail(modal,'Status preserve '+Date.now());
   await form.locator('input[type=file].ticketmailer-file').setInputFiles({name:'status.txt',mimeType:'text/plain',buffer:Buffer.from('Keep status '+status)});
   await expect(form.locator('input[name$="[stored]"]')).toHaveCount(1);
-  for(const name of ['set_waiting','set_solved']) if(await form.locator('[name='+name+']').count()) await form.locator('[name='+name+']').uncheck();
-  await form.getByRole('button',{name:'Send',exact:true}).click();
+  if(await form.locator('.ticketmailer-status select').count()) await form.locator('.ticketmailer-status select').selectOption('');
+  await form.getByRole('button',{name:'Send email',exact:true}).click();
   await expect(page).toHaveURL(new RegExp('/front/ticket[.]form[.]php[?]id='+f.ticket));
   expect(sql('SELECT status FROM glpi_tickets WHERE id='+f.ticket)).toBe(String(status));
   expect(sql('SELECT COUNT(*) FROM glpi_documents_items WHERE itemtype="Ticket" AND items_id='+f.ticket)).toBe('1');
@@ -75,7 +76,7 @@ for (const status of [1,4,5]) {
   await expect(panel).toBeVisible();
   if(status!==1) await expect(panel.locator('[name=pending]')).toHaveCount(0);
   if(status===5) await expect(panel.locator('[name=_ticketmailer_set_solved]')).toHaveCount(0);
-  for(const input of await panel.locator('input[name=pending][type=checkbox]').all()) await input.uncheck();
+  if(await panel.locator('.ticketmailer-status select').count()) await panel.locator('.ticketmailer-status select').selectOption('');
   await fillNote(panel);
   await panel.locator('button[name=add]').click();
   await expect(page).toHaveURL(new RegExp('/front/ticket[.]form[.]php[?]id='+f.ticket));
@@ -87,7 +88,7 @@ for (const status of [1,4,5]) {
 test('stale email is rejected before audit and SMTP', async ({page})=>{
  const f=await fixture(page,1); const modal=await open(page); const form=await fillEmail(modal,'Stale '+Date.now());
  sql('UPDATE glpi_tickets SET status=5 WHERE id='+f.ticket);
- await form.getByRole('button',{name:'Send',exact:true}).click();
+ await form.getByRole('button',{name:'Send email',exact:true}).click();
  await expect(page.locator('body')).toContainText('The ticket status has changed.');
  expect(sql('SELECT COUNT(*) FROM glpi_plugin_ticketmailer_logs WHERE tickets_id='+f.ticket)).toBe('0');
  expect(sql('SELECT status FROM glpi_tickets WHERE id='+f.ticket)).toBe('5');
@@ -99,12 +100,12 @@ for (const mode of ['email','internal_note']) {
    const f=await fixture(page,1); const modal=await open(page,mode==='email'?'reply':'internal_note');
    if(mode==='email') {
     const form=await fillEmail(modal,'Explicit status '+Date.now());
-    await form.locator('[name='+ (target===4?'set_waiting':'set_solved')+']').check();
-    await form.getByRole('button',{name:'Send',exact:true}).click();
+    await form.locator('.ticketmailer-status select').selectOption(target===4?'waiting':'solved');
+    await form.getByRole('button',{name:'Send email',exact:true}).click();
     await expect.poll(()=>sql('SELECT COUNT(*) FROM glpi_plugin_ticketmailer_logs WHERE status="sent" AND tickets_id='+f.ticket)).toBe('1');
    } else {
     const panel=modal.locator('[data-ticketmailer-panel=internal_note]'); await fillNote(panel);
-    await panel.locator(target===4?'[name=pending][type=checkbox]':'[name=_ticketmailer_set_solved]').check();
+    await panel.locator('.ticketmailer-status select').selectOption(target===4?'waiting':'solved');
     await panel.locator('button[name=add]').click();
     await expect.poll(()=>sql('SELECT COUNT(*) FROM glpi_itilfollowups WHERE itemtype="Ticket" AND items_id='+f.ticket)).toBe('1');
    }

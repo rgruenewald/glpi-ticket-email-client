@@ -1,4 +1,7 @@
 <?php
+
+use Glpi\Application\View\TemplateRenderer;
+
 /**
  * inc/log_tab.class.php — the "Ticket Email Client" tab that
  * lists audit log entries for the current ticket,
@@ -12,7 +15,7 @@ class PluginTicketmailerLogTab extends CommonGLPI
 
     public static function getTypeName($nb = 0): string
     {
-        return _sn('Sent email', 'Sent emails', $nb, 'ticketmailer');
+        return __('Email delivery log', 'ticketmailer');
     }
 
     public static function canView(): bool
@@ -42,7 +45,7 @@ class PluginTicketmailerLogTab extends CommonGLPI
         }
         return self::createTabEntry(
             self::getTypeName(2),
-            icon: 'ti ti-mail-check',
+            icon: 'ti ti-mail',
         );
     }
 
@@ -55,7 +58,6 @@ class PluginTicketmailerLogTab extends CommonGLPI
             return false;
         }
         $tickets_id = (int) $item->getField('id');
-        $entries = PluginTicketmailerAudit::listForTicket($tickets_id);
         $log_id = (int) ($_REQUEST['log_id'] ?? 0);
         if ($log_id > 0) {
             $entry = PluginTicketmailerAudit::find($log_id);
@@ -65,45 +67,68 @@ class PluginTicketmailerLogTab extends CommonGLPI
                 return true;
             }
         }
-        $ticket_url = Ticket::getFormURLWithID($tickets_id);
-        echo '<table class="tab_cadre_fixe">';
-        echo '<tr><th>' . htmlspecialchars(__('Sent at', 'ticketmailer'), ENT_QUOTES, 'UTF-8') . '</th>';
-        echo '<th>' . htmlspecialchars(__('Subject', 'ticketmailer'), ENT_QUOTES, 'UTF-8') . '</th>';
-        echo '<th>' . htmlspecialchars(__('Recipients', 'ticketmailer'), ENT_QUOTES, 'UTF-8') . '</th>';
-        echo '<th>' . htmlspecialchars(__('Status', 'ticketmailer'), ENT_QUOTES, 'UTF-8') . '</th></tr>';
-        foreach ($entries as $e) {
-            $id = (int) $e['id'];
-            $to_count = count(PluginTicketmailerAudit::decodeJson((string) $e['recipients_to']));
-            $cc_count = count(PluginTicketmailerAudit::decodeJson((string) $e['recipients_cc']));
-            $bcc_count = count(PluginTicketmailerAudit::decodeJson((string) $e['recipients_bcc']));
-            $recipients_label = sprintf(
-                '%1$d / %2$d / %3$d',
-                $to_count,
-                $cc_count,
-                $bcc_count,
-            );
-            $status_class = $e['status'] === 'sent' ? 'status-sent' : 'status-failed';
-            $status_label = $e['status'] === 'sent'
-                ? __('Sent', 'ticketmailer')
-                : __('Failed', 'ticketmailer');
-            echo '<tr>';
-            echo '<td>' . htmlspecialchars((string) $e['sent_at'], ENT_QUOTES, 'UTF-8') . '</td>';
-            echo '<td><a href="'
-                . htmlspecialchars(
-                    $ticket_url . '&forcetab=PluginTicketmailerLogTab$1&tab_params[log_id]=' . $id,
-                    ENT_QUOTES,
-                    'UTF-8',
-                )
-                . '">'
-                . htmlspecialchars((string) $e['subject'], ENT_QUOTES, 'UTF-8')
-                . '</a></td>';
-            echo '<td>' . htmlspecialchars($recipients_label, ENT_QUOTES, 'UTF-8') . '</td>';
-            echo '<td class="' . htmlspecialchars($status_class, ENT_QUOTES, 'UTF-8') . '">'
-                . htmlspecialchars($status_label, ENT_QUOTES, 'UTF-8') . '</td>';
-            echo '</tr>';
-        }
-        echo '</table>';
+        self::displayList($tickets_id, Ticket::getFormURLWithID($tickets_id)
+            . '&forcetab=PluginTicketmailerLogTab$1&tab_params[log_id]=');
         return true;
+    }
+
+    public static function displayList(int $tickets_id, string $detail_url): void
+    {
+        $entries = [];
+        foreach (PluginTicketmailerAudit::listForTicket($tickets_id) as $row) {
+            $entries[] = [
+                'url' => $detail_url . (int) $row['id'],
+                'subject' => $row['subject'],
+                'time' => Html::convDateTime($row['sent_at']),
+                'to' => count(PluginTicketmailerAudit::decodeJson($row['recipients_to'])),
+                'cc' => count(PluginTicketmailerAudit::decodeJson($row['recipients_cc'])),
+                'bcc' => count(PluginTicketmailerAudit::decodeJson($row['recipients_bcc'])),
+                'outcome' => self::outcome($row['status'], $row['timeline_status'] ?? 'pending'),
+            ];
+        }
+        echo TemplateRenderer::getInstance()->render('@ticketmailer/log_entry.html.twig', [
+            'entries' => $entries,
+            'tickets_id' => $tickets_id,
+        ]);
+    }
+
+    /** @return array{smtp:string,timeline:string,tone:string,message:string} */
+    public static function outcome(string $status, string $timeline): array
+    {
+        // SMTP failure leaves the timeline pending in storage, but no followup will run.
+        if ($status === 'failed') {
+            return [
+                'smtp' => __('Failed', 'ticketmailer'),
+                'timeline' => __('Not recorded', 'ticketmailer'),
+                'tone' => 'danger',
+                'message' => __('Unable to send email.', 'ticketmailer'),
+            ];
+        }
+        if ($status !== 'sent') {
+            return [
+                'smtp' => __('Unconfirmed', 'ticketmailer'),
+                'timeline' => __('Pending', 'ticketmailer'),
+                'tone' => 'warning',
+                'message' => __('Sending is not confirmed. Check the log before trying again.', 'ticketmailer'),
+            ];
+        }
+        return ['smtp' => __('Sent', 'ticketmailer')] + match ($timeline) {
+            'recorded' => [
+                'timeline' => __('Recorded', 'ticketmailer'),
+                'tone' => 'success',
+                'message' => __('The mail server accepted the email. The timeline entry was recorded.', 'ticketmailer'),
+            ],
+            'failed' => [
+                'timeline' => __('Failed', 'ticketmailer'),
+                'tone' => 'danger',
+                'message' => __('The mail server accepted the email, but the timeline entry is incomplete. Do not send again. Check the ticket timeline.', 'ticketmailer'),
+            ],
+            default => [
+                'timeline' => __('Pending', 'ticketmailer'),
+                'tone' => 'warning',
+                'message' => __('The mail server accepted the email. The timeline entry is still pending. Do not send again.', 'ticketmailer'),
+            ],
+        };
     }
 
     private static function getCurrentTicket(): ?Ticket

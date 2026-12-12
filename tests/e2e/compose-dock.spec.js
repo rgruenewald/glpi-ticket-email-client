@@ -29,6 +29,87 @@ async function openTicket(page) {
   await expect(page.locator('.ticketmailer-action-reply')).toBeVisible();
 }
 
+test('private text stays separate and discard requires confirmation even after hiding', async ({ page }) => {
+  await login(page);
+  await openTicket(page);
+  const reply = page.locator('.ticketmailer-action-reply');
+  const dock = page.locator('#ticketmailer-dock');
+  await reply.click();
+  const mail = dock.locator('[data-ticketmailer-panel=email]').frameLocator('iframe').first().locator('body');
+  const note = dock.locator('[data-ticketmailer-panel=internal_note]').frameLocator('iframe').first().locator('body');
+  const discard = dock.locator('[data-discard]');
+  await dock.locator('[value=internal_note]').check();
+  await note.fill('Private draft only');
+  await note.press('Space');
+  await dock.locator('[data-delivery-mode][value=email]').check();
+  await expect(mail).not.toContainText('Private draft only');
+  await dock.locator('[data-ticketmailer-dock-cancel]').click();
+  await reply.click();
+  for (const accept of [false, true]) {
+    const dialog = page.waitForEvent('dialog');
+    const clicked = discard.click();
+    const confirm = await dialog;
+    await (accept ? confirm.accept() : confirm.dismiss());
+    await clicked;
+    expect(confirm.type()).toBe('confirm');
+    if (!accept) {
+      await dock.locator('[value=internal_note]').check();
+      await expect(note).toContainText('Private draft only');
+      await dock.locator('[data-delivery-mode][value=email]').check();
+    }
+  }
+  await expect(dock).toHaveCount(0);
+  await reply.click();
+  await dock.locator('[value=internal_note]').check();
+  await expect(note).not.toContainText('Private draft only');
+});
+
+test('dock separator preserves input focus and remembers the split for this tab', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  await login(page);
+  await openTicket(page);
+  const reply = page.locator('.ticketmailer-action-reply');
+  await reply.click();
+  const split = page.locator('.ticketmailer-dock-splitter');
+  const subject = page.locator('#ticketmailer-dock [name=subject]');
+  const timeline = page.locator('.ticketmailer-dock-open > .itil-timeline');
+  await subject.focus();
+  await expect(split).toHaveRole('separator');
+  await expect(split).toHaveAttribute('aria-valuenow', '40');
+  const initial = await timeline.boundingBox();
+  const box = await split.boundingBox();
+  const x = box.x + box.width / 2;
+  const y = box.y + box.height / 2;
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  await page.mouse.move(x + 100, y);
+  await page.mouse.up();
+  await expect(subject).toBeFocused();
+  expect((await timeline.boundingBox()).width).toBeCloseTo(initial.width + 100, 0);
+  const dragged = await split.getAttribute('aria-valuenow');
+  await page.reload();
+  await reply.click();
+  await expect(split).toHaveAttribute('aria-valuenow', dragged);
+  await split.press('ArrowLeft');
+  await expect(split).toHaveAttribute('aria-valuenow', String(Number(dragged) - 1));
+  for (const [key, limit] of [['Home', 'min'], ['End', 'max']]) {
+    await split.press(key);
+    await expect(split).toHaveAttribute('aria-valuenow', await split.getAttribute('aria-value' + limit));
+    const widths = await timeline.evaluate((pane) => {
+      const rem = parseFloat(getComputedStyle(document.documentElement).fontSize);
+      return [pane.getBoundingClientRect().width / rem, document.querySelector('#ticketmailer-dock').getBoundingClientRect().width / rem];
+    });
+    expect(widths[0]).toBeGreaterThanOrEqual(20);
+    expect(widths[1]).toBeGreaterThanOrEqual(30);
+  }
+  await split.dblclick();
+  await expect(split).toHaveAttribute('aria-valuenow', '40');
+  expect((await timeline.boundingBox()).width).toBeCloseTo(initial.width, 0);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(split).toBeHidden();
+  await expect(page.locator('.ticketmailer-dock-switch')).toBeVisible();
+});
+
 test('desktop dock opens beside the timeline with independent scrolling', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 1000 });
   await login(page);
@@ -62,6 +143,12 @@ test('desktop dock opens beside the timeline with independent scrolling', async 
   expect(geometry.dockOverflow).toBe('auto');
   expect(geometry.historyOverflow).toBe('auto');
 
+  // Expand a real, long history so the compact draft also needs to scroll.
+  await dock.locator('[data-history-preview] summary').click();
+  await expect(dock.locator('[data-history-preview] [role=status]')).toContainText('E2E_DOCK_HISTORY_');
+  await expect(dock.locator('[data-history-preview] [role=status]')).not.toContainText('E2E_PRIVATE_CONTEXT');
+  await expect(dock.locator('[name=include_history]')).not.toBeChecked();
+  await dock.locator('.ticketmailer-dock-body').evaluate(el => { el.scrollTop = 0; });
   const scroll = await page.evaluate(() => {
     const history = document.querySelector('#itil-object-container .itil-left-side > .itil-timeline');
     const body = document.querySelector('#ticketmailer-dock .ticketmailer-dock-body');
@@ -557,7 +644,7 @@ test('mobile history and draft toggle keeps text, caret, recipients, attachment,
   const waiting = dock.locator('[name=set_waiting]');
   await expect(dock.locator('input[name="attachments[0][filename]"]')).toHaveValue('dock.txt');
   const waitingBefore = !(await waiting.isChecked());
-  await waiting.setChecked(waitingBefore);
+  await dock.locator('.ticketmailer-status select:visible').selectOption(waitingBefore ? 'waiting' : '');
 
   // Switching Email -> Internal note -> Email must keep the email draft.
   await dock.locator('[data-delivery-mode][value=internal_note]').check();
@@ -580,7 +667,7 @@ test('mobile history and draft toggle keeps text, caret, recipients, attachment,
   await close.hover();
   // Wheel events can be applied in smaller steps than the requested delta.
   // Scroll the actual ticket until the last action is reachable, without focusing it.
-  for (let step = 0; step < 8 && !(await hitTarget(send)); step++) {
+  for (let step = 0; step < 8 && (step === 0 || !(await hitTarget(send))); step++) {
     const offset = await page.evaluate(() => scrollY);
     await page.mouse.wheel(0, 600);
     await expect.poll(() => page.evaluate(() => scrollY)).toBeGreaterThan(offset);
