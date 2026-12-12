@@ -66,11 +66,13 @@ test('recipient lookup shows name or login and bracketed email in To, CC and BCC
 });
 
 test('recipient AJAX requires a valid compose context for New email', async ({ page }) => {
+  fixture('basic'); // This can be the first test on a fresh shard without a sender.
   await login(page);
   await page.goto('/plugins/ticketmailer/front/new.php');
   const form = page.locator('form.ticketmailer-compose');
   const token = await form.locator('[name=compose_token]').inputValue();
   const sender = await form.locator('[name=sender_entity]').inputValue();
+  expect(sender).toMatch(/^\d+$/);
   const endpoint = '/plugins/ticketmailer/ajax/validate_recipients.php';
   const recipients = { recipients_to: 'recipient@example.test' };
   expect((await post(page, endpoint, recipients)).status()).toBe(403);

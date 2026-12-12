@@ -163,6 +163,12 @@ parameters:
 			path: front/compose.php
 
 		-
+			message: '#^Call to static method addMessageAfterRedirect\(\) on an unknown class Session\.$#'
+			identifier: class.notFound
+			count: 3
+			path: front/config.form.php
+
+		-
 			message: '#^Call to static method checkLoginUser\(\) on an unknown class Session\.$#'
 			identifier: class.notFound
 			count: 1
@@ -219,7 +225,7 @@ parameters:
 		-
 			message: '#^Call to static method hidden\(\) on an unknown class Html\.$#'
 			identifier: class.notFound
-			count: 6
+			count: 7
 			path: front/config.form.php
 
 		-
@@ -235,6 +241,18 @@ parameters:
 			path: front/config.form.php
 
 		-
+			message: '#^Constant ERROR not found\.$#'
+			identifier: constant.notFound
+			count: 1
+			path: front/config.form.php
+
+		-
+			message: '#^Constant INFO not found\.$#'
+			identifier: constant.notFound
+			count: 2
+			path: front/config.form.php
+
+		-
 			message: '#^Constant UPDATE not found\.$#'
 			identifier: constant.notFound
 			count: 1
@@ -243,7 +261,7 @@ parameters:
 		-
 			message: '#^Function __ not found\.$#'
 			identifier: function.notFound
-			count: 28
+			count: 36
 			path: front/config.form.php
 
 		-
@@ -319,19 +337,25 @@ parameters:
 			path: front/log.php
 
 		-
-			message: '#^Function __ not found\.$#'
-			identifier: function.notFound
-			count: 5
-			path: front/log.php
-
-		-
 			message: '#^Call to static method checkLoginUser\(\) on an unknown class Session\.$#'
 			identifier: class.notFound
 			count: 1
 			path: front/log_entry.php
 
 		-
+			message: '#^Call to static method convDateTime\(\) on an unknown class Html\.$#'
+			identifier: class.notFound
+			count: 1
+			path: front/log_entry.php
+
+		-
 			message: '#^Call to static method footer\(\) on an unknown class Html\.$#'
+			identifier: class.notFound
+			count: 1
+			path: front/log_entry.php
+
+		-
+			message: '#^Call to static method getFormURLWithID\(\) on an unknown class Ticket\.$#'
 			identifier: class.notFound
 			count: 1
 			path: front/log_entry.php
@@ -356,6 +380,12 @@ parameters:
 
 		-
 			message: '#^Instantiated class Ticket not found\.$#'
+			identifier: class.notFound
+			count: 1
+			path: front/log_entry.php
+
+		-
+			message: '#^Instantiated class User not found\.$#'
 			identifier: class.notFound
 			count: 1
 			path: front/log_entry.php
@@ -435,7 +465,7 @@ parameters:
 		-
 			message: '#^Call to static method addMessageAfterRedirect\(\) on an unknown class Session\.$#'
 			identifier: class.notFound
-			count: 4
+			count: 5
 			path: front/send.php
 
 		-
@@ -519,11 +549,17 @@ parameters:
 		-
 			message: '#^Constant ERROR not found\.$#'
 			identifier: constant.notFound
-			count: 3
+			count: 4
 			path: front/send.php
 
 		-
 			message: '#^Constant GLPI_PLUGIN_DOC_DIR not found\.$#'
+			identifier: constant.notFound
+			count: 1
+			path: front/send.php
+
+		-
+			message: '#^Constant INFO not found\.$#'
 			identifier: constant.notFound
 			count: 1
 			path: front/send.php
@@ -537,7 +573,7 @@ parameters:
 		-
 			message: '#^Function __ not found\.$#'
 			identifier: function.notFound
-			count: 18
+			count: 21
 			path: front/send.php
 
 		-
@@ -921,7 +957,7 @@ parameters:
 		-
 			message: '#^Function __ not found\.$#'
 			identifier: function.notFound
-			count: 5
+			count: 7
 			path: inc/history.class.php
 
 		-
@@ -1003,7 +1039,19 @@ parameters:
 			path: inc/hook.class.php
 
 		-
+			message: '#^Call to static method convDateTime\(\) on an unknown class Html\.$#'
+			identifier: class.notFound
+			count: 1
+			path: inc/logtab.class.php
+
+		-
 			message: '#^Call to static method getFormURLWithID\(\) on an unknown class Ticket\.$#'
+			identifier: class.notFound
+			count: 1
+			path: inc/logtab.class.php
+
+		-
+			message: '#^Call to static method getInstance\(\) on an unknown class Glpi\\Application\\View\\TemplateRenderer\.$#'
 			identifier: class.notFound
 			count: 1
 			path: inc/logtab.class.php
@@ -1023,13 +1071,7 @@ parameters:
 		-
 			message: '#^Function __ not found\.$#'
 			identifier: function.notFound
-			count: 6
-			path: inc/logtab.class.php
-
-		-
-			message: '#^Function _sn not found\.$#'
-			identifier: function.notFound
-			count: 1
+			count: 14
 			path: inc/logtab.class.php
 
 		-
