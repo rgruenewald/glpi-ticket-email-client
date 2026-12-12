@@ -16,6 +16,7 @@ for (const width of [1440, 390]) {
     await useComposeModalFallback(page);
     await page.locator('.ticketmailer-action-reply').click();
     const modal = page.locator('[data-ticketmailer-compose-modal][id$=_email]');
+    await modal.locator('.ticketmailer-tools summary').click();
     const email = modal.locator('.ticketmailer-mail-row--followup-meta');
     const note = modal.locator('.ticketmailer-note-options > .row');
     async function geometry(toolbar, selector) {

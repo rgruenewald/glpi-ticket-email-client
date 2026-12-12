@@ -394,6 +394,14 @@ try {
 }
 $log_id = $delivery['log_id'];
 $timeline_recorded = $delivery['timeline_recorded'];
+if ($proactive_context !== null) {
+    $message = match (true) {
+        $timeline_recorded => __('Ticket #%d created. Email sent.', 'ticketmailer'),
+        $delivery['status'] === 'sent' => __('Ticket #%d created. Email sent, but the timeline is incomplete. Do not send again.', 'ticketmailer'),
+        default => __('Ticket #%d created. Email could not be sent.', 'ticketmailer'),
+    };
+    Session::addMessageAfterRedirect(sprintf($message, $tickets_id), false, $timeline_recorded ? INFO : ERROR);
+}
 
 Html::redirect(
     $timeline_recorded

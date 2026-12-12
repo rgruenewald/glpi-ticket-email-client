@@ -629,3 +629,174 @@ msgstr "Verlauf"
 #: templates/compose_modal.html.twig
 msgid "Draft"
 msgstr "Entwurf"
+
+msgid "Only authorized users of the ticket system can see this note."
+msgstr "Nur für berechtigte Benutzer des Ticketsystems sichtbar."
+
+msgid "Add internal note"
+msgstr "Interne Notiz hinzufügen"
+
+msgid "Hide editor"
+msgstr "Editor ausblenden"
+
+msgid "Discard changes"
+msgstr "Eingaben verwerfen"
+
+msgid "Discard unsaved changes in this editor?"
+msgstr "Ungespeicherte Eingaben in diesem Editor verwerfen?"
+
+msgid "Status afterwards"
+msgstr "Status danach"
+
+msgid "Unchanged"
+msgstr "Unverändert"
+
+msgid "Waiting"
+msgstr "Wartend"
+
+msgid "Send email"
+msgstr "E-Mail senden"
+
+msgid "Create ticket and send"
+msgstr "Ticket erstellen und senden"
+
+msgid "GLPI creates a ticket first, then sends the email."
+msgstr "GLPI erstellt zuerst ein Ticket und sendet dann die E-Mail."
+
+msgid "Templates and knowledge base"
+msgstr "Vorlagen und Wissensdatenbank"
+
+msgid "Sending options"
+msgstr "Versandoptionen"
+
+msgid "Include public history as text"
+msgstr "Öffentlichen Ticketverlauf als Text einfügen"
+
+msgid "Private notes are excluded. Select files separately."
+msgstr "Interne Notizen bleiben verborgen. Dateien separat auswählen."
+
+msgid "Preview public history"
+msgstr "Öffentlichen Verlauf anzeigen"
+
+msgid "Preview unavailable. Try again."
+msgstr "Vorschau nicht verfügbar. Bitte erneut versuchen."
+
+msgid "Ticket files"
+msgstr "Ticketdateien"
+
+msgid "Filter files"
+msgstr "Dateien filtern"
+
+msgid "Public followup"
+msgstr "Öffentliche Rückmeldung"
+
+msgid "Attach files"
+msgstr "Dateien anhängen"
+
+msgid "Remove attachment"
+msgstr "Anhang entfernen"
+
+msgid "Ticket #%d created. Email sent."
+msgstr "Ticket #%d erstellt. E-Mail gesendet."
+
+msgid "Ticket #%d created. Email could not be sent."
+msgstr "Ticket #%d erstellt. E-Mail konnte nicht gesendet werden."
+
+msgid "Ticket #%d created. Email sent, but the timeline is incomplete. Do not send again."
+msgstr "Ticket #%d erstellt. E-Mail gesendet, aber der Verlauf ist unvollständig. Nicht erneut senden."
+
+msgid "Email delivery log"
+msgstr "Versandprotokoll"
+
+msgid "Date and time"
+msgstr "Datum und Uhrzeit"
+
+msgid "Delivery (SMTP)"
+msgstr "Versand (SMTP)"
+
+msgid "Recorded"
+msgstr "Erfasst"
+
+msgid "Not recorded"
+msgstr "Nicht erfasst"
+
+msgid "Unconfirmed"
+msgstr "Offen"
+
+msgid "The mail server accepted the email. The timeline entry was recorded."
+msgstr "Der Mailserver hat die E-Mail angenommen. Der Eintrag im Ticketverlauf wurde erfasst."
+
+msgid "The mail server accepted the email, but the timeline entry is incomplete. Do not send again. Check the ticket timeline."
+msgstr "Der Mailserver hat die E-Mail angenommen, aber der Eintrag im Ticketverlauf ist unvollständig. Bitte nicht erneut senden. Prüfen Sie den Ticketverlauf."
+
+msgid "The mail server accepted the email. The timeline entry is still pending. Do not send again."
+msgstr "Der Mailserver hat die E-Mail angenommen. Der Eintrag im Ticketverlauf steht noch aus. Bitte nicht erneut senden."
+
+msgid "Sending is not confirmed. Check the log before trying again."
+msgstr "Der Versand ist nicht bestätigt. Prüfen Sie vor einem weiteren Versuch das Versandprotokoll."
+
+msgid "No delivery attempts for this ticket."
+msgstr "Für dieses Ticket gibt es keine Versandversuche."
+
+msgid "Technical details"
+msgstr "Technische Details"
+
+msgid "Log entry"
+msgstr "Protokolleintrag"
+
+msgid "Followup ID"
+msgstr "ID des Verlaufseintrags"
+
+msgid "Message-ID"
+msgstr "Message-ID"
+
+msgid "The followup was created. Check the ticket documents."
+msgstr "Der Verlaufseintrag wurde erstellt. Prüfen Sie die Dokumente im Ticket."
+
+msgid "Followup creation failed."
+msgstr "Der Verlaufseintrag konnte nicht erstellt werden."
+
+msgid "Template assignment saved."
+msgstr "Vorlagenzuordnung gespeichert."
+
+msgid "Could not save this template. Check your selection."
+msgstr "Vorlage konnte nicht gespeichert werden. Prüfen Sie Ihre Auswahl."
+
+msgid "Global settings saved."
+msgstr "Globale Einstellungen gespeichert."
+
+msgid "Saving this section will discard unsaved changes in other sections. Continue?"
+msgstr "Beim Speichern gehen ungespeicherte Änderungen in anderen Bereichen verloren. Trotzdem speichern?"
+
+msgid "Replies and timeline"
+msgstr "Antworten und Ticketverlauf"
+
+msgid "The waiting status only takes effect when the reply is sent. Timeline order applies to all tickets."
+msgstr "Der Wartestatus wird erst beim Senden der Antwort gesetzt. Die Reihenfolge im Verlauf gilt für alle Tickets."
+
+msgid "Choose which actions appear as buttons on the ticket. Other actions stay in the GLPI menu."
+msgstr "Wählen Sie, welche Aktionen als Schaltflächen im Ticket erscheinen. Die übrigen Aktionen bleiben im GLPI-Menü."
+
+msgid "Save global settings"
+msgstr "Global speichern"
+
+msgid "Template by entity"
+msgstr "Vorlage je Einheit"
+
+msgid "Without its own template, an entity can inherit one from a parent entity."
+msgstr "Ohne eigene Vorlage kann die Einheit eine Vorlage von einer übergeordneten Einheit erben."
+
+msgid "No template"
+msgstr "Keine Vorlage"
+
+msgid "Inherited from %s"
+msgstr "Geerbt von %s"
+
+msgid "Inherit from parent"
+msgstr "Von übergeordneter Einheit erben"
+
+msgid "Save for %s"
+msgstr "Für %s speichern"
+
+msgid "Resize timeline and draft. Use arrow keys or drag. Double-click or press Enter to reset."
+msgstr "Breite von Verlauf und Entwurf mit den Pfeiltasten oder durch Ziehen ändern. Doppelklick oder Eingabetaste zum Zurücksetzen."

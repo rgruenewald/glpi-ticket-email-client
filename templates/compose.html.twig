@@ -26,6 +26,9 @@
      data-show-followup-source="{{ (show_followup_source ?? true) ? 1 : 0 }}"
      data-email-title="{{ __('E-Mail antworten', 'ticketmailer') }}"
      data-note-title="{{ __('Internal note', 'ticketmailer') }}"
+     data-hide-label="{{ __('Hide editor', 'ticketmailer') }}"
+     data-add-note="{{ __('Add internal note', 'ticketmailer') }}"
+     data-discard-confirm="{{ __('Discard unsaved changes in this editor?', 'ticketmailer') }}"
      data-cancel-label="{{ __('Cancel', 'ticketmailer') }}"
      data-close-target="{{ close_target }}"
      data-knowledge-label="{{ __('Knowledge base', 'ticketmailer') }}"
@@ -40,19 +43,23 @@
     {% if not proactive and ticket is defined and not ticket.isNotSolved() %}
         <p class="alert alert-info" role="status">{{ __('This ticket is solved or closed. Replies and internal notes keep its status unchanged. Use GLPI to reopen it explicitly.', 'ticketmailer') }}</p>
     {% endif %}
-    {% if not proactive %}<fieldset class="ticketmailer-delivery-mode d-flex gap-3 mb-3">
+    {% if not proactive %}<fieldset class="ticketmailer-delivery-mode d-flex gap-1 mb-2">
         <legend class="visually-hidden">{{ __('Reply mode', 'ticketmailer') }}</legend>
         <label>
             <input type="radio" name="delivery_mode_{{ form_id }}" data-delivery-mode value="email" checked>
+            <i class="ti ti-mail" aria-hidden="true"></i>
             {{ __('Email', 'ticketmailer') }}
         </label>
         {% if native_followup_form is not empty %}
         <label>
             <input type="radio" name="delivery_mode_{{ form_id }}" data-delivery-mode value="internal_note">
+            <i class="ti ti-lock" aria-hidden="true"></i>
             {{ __('Internal note', 'ticketmailer') }}
         </label>
         {% endif %}
-    </fieldset>{% endif %}
+    </fieldset>{% else %}
+        <p class="text-secondary">{{ __('GLPI creates a ticket first, then sends the email.', 'ticketmailer') }}</p>
+    {% endif %}
 <div data-ticketmailer-panel="email">
 <form method="post"
       action="{{ send_url }}"
@@ -60,6 +67,7 @@
       class="ticketmailer-compose"
       {% if proactive %}data-proactive="1"{% endif %}
       id="{{ form_id }}"
+  data-remove-attachment="{{ __('Remove attachment', 'ticketmailer') }}"
   data-upload-url="{{ upload_url }}"
   data-image-url="{{ image_url }}"
   data-validate-url="{{ validate_url|default('') }}"
@@ -83,12 +91,12 @@
     {% endif %}
 
     {% if proactive %}
-    {% for attachment in uploaded_attachments|default([]) %}{% for key, value in attachment %}<input type="hidden" name="attachments[{{ loop.parent.loop.index0 }}][{{ key }}]" value="{{ value }}">{% endfor %}{% endfor %}
+
     {% for image in uploaded_images|default([]) %}{% for key, value in image %}<input type="hidden" name="inline_images[{{ loop.parent.loop.index0 }}][{{ key }}]" value="{{ value }}">{% endfor %}{% endfor %}
     {% endif %}
     <div class="ticketmailer-mail-panel">
         {% if errors %}
-            <div class="ticketmailer-errors" role="alert">
+            <div class="ticketmailer-errors" tabindex="-1" role="alert">
                 <ul>
                     {% for e in errors %}
                         <li>{{ e }}</li>
@@ -118,10 +126,14 @@
                 </button>
                 <input type="hidden" id="{{ form_id }}-recipients_to" name="recipients_to"
                        value="{{ recipients_to_raw }}">
+                {% for name in ['cc', 'bcc'] %}
+                    <button type="button" class="btn btn-link px-2" data-show-recipient="{{ name }}"
+                            aria-controls="{{ form_id }}-row-{{ name }}" hidden>+ {{ name == 'cc' ? __('CC', 'ticketmailer') : __('BCC', 'ticketmailer') }}</button>
+                {% endfor %}
             </div>
         </div>
 
-        <div class="ticketmailer-mail-row">
+        <div class="ticketmailer-mail-row" id="{{ form_id }}-row-cc">
             <label class="ticketmailer-mail-label" for="{{ form_id }}-recipients_cc-input">{{ __('CC', 'ticketmailer') }}</label>
             <div class="ticketmailer-mail-field ticketmailer-recipient-control" data-recipient-control>
                 <div class="ticketmailer-recipient-chips"></div>
@@ -134,7 +146,7 @@
             </div>
         </div>
 
-        <div class="ticketmailer-mail-row">
+        <div class="ticketmailer-mail-row" id="{{ form_id }}-row-bcc">
             <label class="ticketmailer-mail-label" for="{{ form_id }}-recipients_bcc-input">{{ __('BCC', 'ticketmailer') }}</label>
             <div class="ticketmailer-mail-field ticketmailer-recipient-control" data-recipient-control>
                 <div class="ticketmailer-recipient-chips"></div>
@@ -150,21 +162,23 @@
 
         <div class="ticketmailer-mail-row">
             <label class="ticketmailer-mail-label" for="{{ form_id }}-subject">{{ __('Subject', 'ticketmailer') }}</label>
-            <span class="ticketmailer-subject-marker" data-ticketmailer-subject-marker {% if new_conversation %}hidden{% endif %}>[GLPI #{{ tickets_id }}]</span>
+            <span class="ticketmailer-subject-marker badge bg-secondary-lt" data-ticketmailer-subject-marker {% if new_conversation %}hidden{% endif %}>[GLPI #{{ tickets_id }}]</span>
             <input type="text" class="ticketmailer-mail-field" id="{{ form_id }}-subject" name="subject" value="{{ subject }}" required>
         </div>
-        {% if not proactive %}<div class="ticketmailer-mail-row">
-            <span class="ticketmailer-mail-label"></span>
+        {% if not proactive %}
+        <details class="ticketmailer-options" {% if new_conversation %}open{% endif %}>
+            <summary>{{ __('Sending options', 'ticketmailer') }} <strong data-routing-warning hidden>{{ __('Replies may create a new ticket.', 'ticketmailer') }}</strong></summary>
             <label class="form-check">
                 <input type="checkbox" class="form-check-input" name="new_conversation" value="1"
                        data-ticketmailer-new-conversation {% if new_conversation %}checked{% endif %}>
                 {{ __('Start a new conversation', 'ticketmailer') }}
                 <span class="ticketmailer-help">{{ __('Replies may create a new ticket.', 'ticketmailer') }}</span>
             </label>
-        </div>
-
+        </details>
         {% endif %}
         {% if followup_template_dropdown or solution_template_dropdown or followup_source_dropdown %}
+            <details class="ticketmailer-tools">
+            <summary>{{ __('Templates and knowledge base', 'ticketmailer') }}</summary>
             <div class="ticketmailer-mail-row ticketmailer-mail-row--followup-meta">
                 {% if followup_template_dropdown %}
                     <div class="ticketmailer-mail-field">
@@ -189,6 +203,7 @@
                     </button>
                 </div>
             </div>
+            </details>
         {% endif %}
 
         <div class="ticketmailer-mail-row ticketmailer-mail-row--editor">
@@ -197,28 +212,33 @@
             </div>
         </div>
 
-        <div class="ticketmailer-mail-row">
+        {% if not proactive %}<div class="ticketmailer-mail-row">
             <div class="ticketmailer-mail-field">
-                {% if not proactive %}<label>
+                <label>
                     <input type="checkbox" name="include_history" value="1"
                            {% if include_history %}checked{% endif %}>
-                    {{ __('Attach public ticket history', 'ticketmailer') }}
-                </label>{% endif %}
+                    {{ __('Include public history as text', 'ticketmailer') }}
+                </label>
+                <small class="text-secondary">{{ __('Private notes are excluded. Select files separately.', 'ticketmailer') }}</small>
+                <details data-history-preview>
+                    <summary>{{ __('Preview public history', 'ticketmailer') }}</summary>
+                    <div role="status" data-error="{{ __('Preview unavailable. Try again.', 'ticketmailer') }}"></div>
+                </details>
             </div>
-        </div>
+        </div>{% endif %}
 
         <div class="ticketmailer-mail-row ticketmailer-mail-row--attach">
             <div class="ticketmailer-mail-field ticketmailer-attach" data-attachment-drop>
                 <input type="file" id="{{ form_id }}-file" class="ticketmailer-file" multiple hidden>
                 <button type="button" class="btn btn-secondary ticketmailer-choose-files">
-                    {{ __('Choose files', 'ticketmailer') }}
+                    <i class="ti ti-paperclip" aria-hidden="true"></i>{{ __('Attach files', 'ticketmailer') }}
                 </button>
-                {% if not proactive %}<div data-history-attachments>
-                    {% if history_attachments is empty %}
-                        <p class="ticketmailer-help">
-                            {{ __('No public ticket attachments are available.', 'ticketmailer') }}
-                        </p>
-                    {% else %}
+                {% if not proactive and history_attachments is not empty %}
+                <details data-history-attachments {% if selected_history_attachments %}open{% endif %}>
+                    <summary>{{ __('Ticket files', 'ticketmailer') }} (<span data-file-count>0</span>/{{ history_attachments|length }})</summary>
+                    {% if history_attachments|length > 5 %}
+                        <input type="search" class="form-control" aria-label="{{ __('Filter files', 'ticketmailer') }}" placeholder="{{ __('Filter files', 'ticketmailer') }}">
+                    {% endif %}
                         <ul class="ticketmailer-attachments">
                             {% for attachment in history_attachments %}
                                 <li>
@@ -227,6 +247,7 @@
                                                value="{{ attachment.id }}"
                                                {% if attachment.id in selected_history_attachments %}checked{% endif %}>
                                         {{ attachment.filename }}
+                                        <small class="text-secondary">{{ attachment.origin }} · {{ attachment.date }} · {{ attachment.size }} · {{ attachment.mime }}</small>
                                     </label>
                                     <a class="ticketmailer-attachment-open"
                                        href="{{ attachment.preview_url }}" target="_blank" rel="noopener"
@@ -237,9 +258,14 @@
                                 </li>
                             {% endfor %}
                         </ul>
-                    {% endif %}
-                </div>
-                {% endif %}<ul id="{{ form_id }}-attachments" class="ticketmailer-attachments"></ul>
+                </details>
+                {% endif %}<ul aria-live="polite" id="{{ form_id }}-attachments" class="ticketmailer-attachments" data-uploads>
+                    {% for attachment in uploaded_attachments|default([]) %}
+                        <li>{{ attachment.filename }}
+                            {% for key, value in attachment %}<input type="hidden" name="attachments[{{ loop.parent.loop.index0 }}][{{ key }}]" value="{{ value }}">{% endfor %}
+                        </li>
+                    {% endfor %}
+                </ul>
                 <p class="ticketmailer-help">
                     {{ __('Drag & drop your file here, or choose files.', 'ticketmailer') }}
                 </p>
@@ -266,7 +292,19 @@
     </div>
 
     {% if not proactive %}<input type="hidden" name="expected_status" value="{{ expected_status }}">{% endif %}
+    {% if not proactive %}
+    <template data-status-template>
+        <label class="ticketmailer-status">{{ __('Status afterwards', 'ticketmailer') }}
+            <select class="form-select">
+                <option value="">{{ __('Unchanged', 'ticketmailer') }}</option>
+                <option value="waiting">{{ __('Waiting', 'ticketmailer') }}</option>
+                <option value="solved">{{ __('Solved', 'ticketmailer') }}</option>
+            </select>
+        </label>
+    </template>
+    {% endif %}
     <div class="ticketmailer-actions">
+        <button type="button" class="btn btn-link text-danger" data-discard hidden>{{ __('Discard changes', 'ticketmailer') }}</button>
         {% if not proactive %}
         {% if inline|default(false) %}
             <button type="button" class="btn btn-secondary"
@@ -303,13 +341,15 @@
         </label>
         {% endif %}<button type="submit" class="btn btn-primary"
                 {% if mailbox_matches and not mailbox_override %}disabled{% endif %}>
-            {{ __('Send', 'ticketmailer') }}
+            <i class="ti ti-send" aria-hidden="true"></i>
+            {{ proactive ? __('Create ticket and send', 'ticketmailer') : __('Send email', 'ticketmailer') }}
         </button>
     </div>
 </form>
 </div>
 {% if native_followup_form %}
     <div data-ticketmailer-panel="internal_note" hidden aria-hidden="true">
+        <div class="alert alert-warning py-2 mb-2"><i class="ti ti-lock me-1" aria-hidden="true"></i>{{ __('Only authorized users of the ticket system can see this note.', 'ticketmailer') }}</div>
         <div class="form-field ticketmailer-note-meta ticketmailer-note-solution-template">
             <label class="form-label">{{ __('Solution templates', 'ticketmailer') }}</label>
             {{ note_solution_template_dropdown|default('')|raw }}

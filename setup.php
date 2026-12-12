@@ -45,9 +45,11 @@ function plugin_init_ticketmailer(): void
     $PLUGIN_HOOKS['add_css']['ticketmailer'] = 'public/css/ticketmailer.css';
     $PLUGIN_HOOKS['add_javascript']['ticketmailer'] = [
         'public/js/composer.js',
+        'public/js/settings.js',
         'public/js/ticket-timeline.js',
         'public/js/compose-modal.js',
         'public/js/compose-dock.js',
+        'public/js/compose-workspace.js',
     ];
 
     PluginTicketmailerConfig::applyTimelineOrderForCurrentTicket();

@@ -29,7 +29,7 @@ $mailbox_matches = PluginTicketmailerAudit::decodeJson((string) ($entry['mailbox
 
 if (!($ticketmailer_embedded ?? false)) {
     Html::header(
-        __('Sent email', 'ticketmailer'),
+        PluginTicketmailerLogTab::getTypeName(),
         '',
         'ticket',
         'ticketmailerlog',
@@ -37,9 +37,15 @@ if (!($ticketmailer_embedded ?? false)) {
 }
 
 $web = PluginTicketmailerConfig::getWebDir();
+$sender = new User();
+$sender_name = $sender->getFromDB((int) $entry['users_id']) ? $sender->getFriendlyName() : __('Unknown', 'ticketmailer');
 $twig = TemplateRenderer::getInstance();
 echo $twig->render('@ticketmailer/log_entry.html.twig', [
     'entry'            => $entry,
+    'sender'           => $sender_name,
+    'time'             => Html::convDateTime($entry['sent_at']),
+    'ticket_url'       => Ticket::getFormURLWithID((int) $entry['tickets_id']),
+    'outcome'          => PluginTicketmailerLogTab::outcome($entry['status'], $entry['timeline_status'] ?? 'pending'),
     'recipients_to'    => $recipients_to,
     'recipients_cc'    => $recipients_cc,
     'recipients_bcc'   => $recipients_bcc,

@@ -18,6 +18,10 @@ async function login(page, user = 'glpi', password = 'glpi') {
 async function composeMail(page, ticket, subject, recipient = 'recipient@example.test') {
   await page.goto('/plugins/ticketmailer/front/compose.php?tickets_id=' + ticket);
   await page.getByRole('combobox', { name: 'To', exact: true }).fill(recipient);
+  for (const key of ['cc', 'bcc']) {
+    const show = page.locator('[data-show-recipient=' + key + ']');
+    if (await show.isVisible()) await show.click();
+  }
   await page.getByRole('combobox', { name: 'CC', exact: true }).fill('copy@example.test');
   await page.getByRole('combobox', { name: 'BCC', exact: true }).fill('blind@example.test');
   await page.locator('[name=subject]').fill(subject);
@@ -36,9 +40,13 @@ test('recipient lookup shows name or login and bracketed email in To, CC and BCC
   expect(unrelated.status()).toBe(200);
   expect((await unrelated.json()).results).toEqual([]);
   for (const field of ['To', 'CC', 'BCC']) {
+    const show = form.locator('[data-show-recipient=' + field.toLowerCase() + ']');
+    if (await show.isVisible()) await show.click();
     const input = form.getByRole('combobox', { name: field, exact: true });
     const control = input.locator('..');
-    await control.locator('.ticketmailer-recipient-clear').click();
+    const clear = control.locator('.ticketmailer-recipient-clear');
+    if (await clear.isVisible()) await clear.click();
+    await expect(clear).toBeHidden();
     for (const [index, recipient] of fixture.recipients.entries()) {
       const label = recipient.label + ' <' + recipient.email + '>';
       await input.fill(recipient.query);
@@ -71,6 +79,7 @@ test('recipient AJAX requires a valid compose context for New email', async ({ p
   const allowed = await post(page, endpoint, { ...recipients, compose_token: token, sender_entity: sender });
   expect(allowed.status()).toBe(200);
   expect(await allowed.json()).toMatchObject({ ok: true, count: 1 });
+  await form.locator('[data-show-recipient=bcc]').click();
   await expect(form.getByRole('combobox', { name: 'BCC', exact: true }))
     .toHaveAccessibleDescription(/visible to everyone who can read the ticket/);
 });
@@ -84,7 +93,7 @@ test('New email creates and sends once in the authorized sender entity', async (
   await page.getByRole('combobox', { name: 'To', exact: true }).fill('recipient@example.test');
   await page.locator('[name=subject]').fill(subject);
   await page.frameLocator('iframe[id^=ticketmailer-new-body]').locator('body').fill('New outbound email from the browser');
-  await page.getByRole('button', { name: 'Send', exact: true }).click();
+  await page.getByRole('button', { name: 'Create ticket and send', exact: true }).click();
   await expect(page).toHaveURL(/ticket[.]form[.]php[?]id=/);
   const id = Number(new URL(page.url()).searchParams.get('id'));
   expect(sql('SELECT entities_id FROM glpi_tickets WHERE id=' + id)).toBe(entity);
@@ -102,7 +111,7 @@ test('browser compose delivers once and creates audit and timeline; anonymous ac
   await composeMail(page, fixture.ticket, subject);
   await page.locator('input[type=file].ticketmailer-file').setInputFiles({ name: 'e2e.txt', mimeType: 'text/plain', buffer: Buffer.from('Synthetic E2E attachment') });
   await expect(page.locator('input[name$="[stored]"]')).toHaveCount(1);
-  await page.getByRole('button', { name: 'Send', exact: true }).click();
+  await page.getByRole('button', { name: 'Send email', exact: true }).click();
   await expect(page).toHaveURL(new RegExp('/front/ticket.form.php\\?id=' + fixture.ticket));
   await expect.poll(() => sql('SELECT status FROM glpi_plugin_ticketmailer_logs WHERE tickets_id=' + fixture.ticket + ' ORDER BY id DESC LIMIT 1')).toBe('sent');
   const audit = sql('SELECT id,followups_id FROM glpi_plugin_ticketmailer_logs WHERE tickets_id=' + fixture.ticket).split('\t');
@@ -132,6 +141,7 @@ test('browser compose delivers once and creates audit and timeline; anonymous ac
   expect(sql('SELECT entities_id FROM glpi_documents WHERE id=' + documentId)).toBe(sql('SELECT entities_id FROM glpi_tickets WHERE id=' + fixture.ticket));
   await page.locator('.ticketmailer-action-reply').click();
   const form = page.locator('form.ticketmailer-compose:visible');
+  await form.locator('[data-history-attachments] summary').click();
   const selected = form.locator('[name="history_attachments[]"][value="' + documentId + '"]');
   await expect(selected).toBeVisible();
   await expect(selected).not.toBeChecked();
@@ -143,7 +153,7 @@ test('browser compose delivers once and creates audit and timeline; anonymous ac
   await form.getByRole('combobox', { name: 'To', exact: true }).fill('recipient@example.test');
   await form.locator('[name=subject]').fill(secondSubject);
   await form.frameLocator('iframe[id^=ticketmailer-body-html]').locator('body').fill('Reuse the existing ticket document');
-  await form.getByRole('button', { name: 'Send', exact: true }).click();
+  await form.getByRole('button', { name: 'Send email', exact: true }).click();
   await expect(page).toHaveURL(new RegExp('/front/ticket.form.php\\?id=' + fixture.ticket));
   const secondMail = await captured(request, secondSubject);
   expect(secondMail.Attachments.map(a => a.FileName)).toEqual(['e2e.txt']);
@@ -168,7 +178,7 @@ test('SMTP outage records failure without a followup and recovers for subsequent
   await expect(page.locator('input[name$="[stored]"]')).toHaveCount(1);
   compose('stop', 'mailpit');
   try {
-    await page.getByRole('button', { name: 'Send', exact: true }).click();
+    await page.getByRole('button', { name: 'Send email', exact: true }).click();
     await expect(page).toHaveURL(/front\/log_entry.php\?id=/);
     expect(sql('SELECT status FROM glpi_plugin_ticketmailer_logs WHERE tickets_id=' + fixture.ticket)).toBe('failed');
     await expect(page.locator('.ticketmailer-error')).toContainText('Unable to send email.');
@@ -235,11 +245,13 @@ test('public history and selected attachment forward without private or unselect
   const history = await preview.json();
   expect(history.body_html).toContain('E2E_PUBLIC_CONTEXT');
   expect(history.body_html).not.toContain('E2E_PRIVATE_CONTEXT');
+  await page.locator('.ticketmailer-options summary').click();
   await page.locator('[name=new_conversation]').check();
+  await page.locator('[data-history-attachments] summary').click();
   await page.locator('[name=include_history]').check();
   await page.locator('[name="history_attachments[]"][value="' + f.selected + '"]').check();
   expect(await page.locator('[name="history_attachments[]"]').evaluateAll(nodes => nodes.map(n => Number(n.value)))).not.toContain(f.private);
-  await page.getByRole('button', { name: 'Send', exact: true }).click();
+  await page.getByRole('button', { name: 'Send email', exact: true }).click();
   await expect(page).toHaveURL(/front\/ticket.form.php\?id=/);
   const mail = await captured(request, subject);
   expect(mail.Subject).toBe(subject);
@@ -269,7 +281,7 @@ test('history endpoints and send reject private and foreign document IDs', async
       const input = document.createElement('input');
       input.type = 'hidden'; input.name = 'history_attachments[]'; input.value = documentId; form.appendChild(input);
     }, String(id));
-    await page.getByRole('button', { name: 'Send', exact: true }).click();
+    await page.getByRole('button', { name: 'Send email', exact: true }).click();
     await expect(page).toHaveURL(/front\/send.php/);
     await expect(page.locator('form.ticketmailer-compose')).toBeVisible();
     expect(sql('SELECT COUNT(*) FROM glpi_plugin_ticketmailer_logs WHERE tickets_id=' + f.ticket)).toBe('0');
@@ -300,7 +312,7 @@ test('inline image upload produces a matching CID MIME part and rejects non-imag
   await page.getByRole('button', { name: 'Source code', exact: true }).click();
   await page.getByRole('dialog').locator('textarea').fill('<p>E2E inline image</p><img src="' + ('cid:' + image.cid) + '">');
   await page.getByRole('button', { name: 'Save', exact: true }).click();
-  await page.getByRole('button', { name: 'Send', exact: true }).click();
+  await page.getByRole('button', { name: 'Send email', exact: true }).click();
   await expect(page).toHaveURL(/front\/ticket.form.php\?id=/);
   const mail = await captured(request, subject);
   expect(mail.HTML).toContain('cid:' + image.cid);
@@ -322,14 +334,14 @@ test('mailbox warning is enforced at send and explicit override is audited', asy
     await composeMail(page, f.ticket, subject, f.mailbox.toUpperCase());
     await page.getByRole('combobox', { name: 'To', exact: true }).press('Tab');
     await expect(page.locator('.ticketmailer-mailbox')).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Send', exact: true })).toBeDisabled();
+    await expect(page.getByRole('button', { name: 'Send email', exact: true })).toBeDisabled();
     const form = await page.locator('form.ticketmailer-compose').evaluate(form => Object.fromEntries([...new FormData(form)].filter(([,value]) => typeof value === 'string')));
     const blocked = await post(page, '/plugins/ticketmailer/front/send.php', form);
     expect(await blocked.text()).toContain('mailbox_override');
     await expect(page.locator('[name=mailbox_override]')).toBeVisible();
     expect(sql('SELECT COUNT(*) FROM glpi_plugin_ticketmailer_logs WHERE tickets_id=' + f.ticket)).toBe('0');
     await page.locator('[name=mailbox_override]').check();
-    await page.getByRole('button', { name: 'Send', exact: true }).click();
+    await page.getByRole('button', { name: 'Send email', exact: true }).click();
     await expect(page).toHaveURL(/front\/ticket.form.php\?id=/);
     expect(sql('SELECT mailbox_override FROM glpi_plugin_ticketmailer_logs WHERE tickets_id=' + f.ticket)).toBe('1');
     expect(sql('SELECT mailbox_matches FROM glpi_plugin_ticketmailer_logs WHERE tickets_id=' + f.ticket)).toContain(f.mailbox);
@@ -379,7 +391,7 @@ test('entity boundaries, recursive grants and profile reply policy protect direc
   expect(childDenied.status()).toBe(403);
   const subject = 'E2E-authorized-writer-' + Date.now();
   await composeMail(page, f.ownTicket, subject);
-  await page.getByRole('button', { name: 'Send', exact: true }).click();
+  await page.getByRole('button', { name: 'Send email', exact: true }).click();
   await expect(page).toHaveURL(/front\/ticket.form.php\?id=/);
   await captured(request, subject);
   await page.goto('/front/logout.php');

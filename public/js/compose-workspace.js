@@ -1,0 +1,161 @@
+// Enhance the native GLPI forms without changing their submission contracts.
+(() => {
+    'use strict';
+
+    function statusPicker(panel, template) {
+        const footer = panel.querySelector('.ticketmailer-actions, .ticketmailer-note-actions');
+        if (!footer || !template) return;
+        const fields = {
+            waiting: footer.querySelector('[name=set_waiting], input[type=checkbox][name=pending]'),
+            solved: footer.querySelector('[name=set_solved], [name=_ticketmailer_set_solved]'),
+        };
+        if (!fields.waiting && !fields.solved) return;
+        const picker = template.content.firstElementChild.cloneNode(true);
+        const select = picker.querySelector('select');
+        for (const [value, field] of Object.entries(fields)) {
+            if (!field) {
+                select.querySelector('[value=' + value + ']').remove();
+                continue;
+            }
+            const label = field.closest('label');
+            (label.closest('[data-bs-toggle=tooltip]') || label).classList.add('ticketmailer-status-source');
+            if (field.checked) select.value = value;
+            field.addEventListener('change', () => {
+                if (field.checked) select.value = value;
+                else if (select.value === value) select.value = '';
+            });
+        }
+        select.addEventListener('change', () => {
+            const target = select.value;
+            for (const [value, field] of Object.entries(fields)) {
+                if (field && field.checked !== (target === value)) {
+                    field.checked = target === value;
+                    field.dispatchEvent(new Event('change', { bubbles: true }));
+                }
+            }
+            select.value = target;
+        });
+        footer.querySelector('[type=submit], [name=add]').before(picker);
+    }
+
+    function attachments(form) {
+        const files = form.querySelector('[data-history-attachments]');
+        if (files) {
+            const count = () => {
+                files.querySelector('[data-file-count]').textContent = files.querySelectorAll('input:checked').length;
+            };
+            files.addEventListener('change', count);
+            count();
+            files.querySelector('input[type=search]')?.addEventListener('input', event => {
+                const query = event.target.value.trim().toLocaleLowerCase();
+                for (const row of files.querySelectorAll('li')) {
+                    row.hidden = !row.textContent.toLocaleLowerCase().includes(query);
+                }
+            });
+        }
+        const preview = form.querySelector('[data-history-preview]');
+        let pending;
+        preview?.addEventListener('toggle', async () => {
+            pending?.abort();
+            if (!preview.open) return;
+            pending = new AbortController();
+            const output = preview.querySelector('[role=status]');
+            output.textContent = '…';
+            const url = new URL('forward_preview.php', new URL(form.dataset.uploadUrl, document.baseURI));
+            url.searchParams.set('tickets_id', form.elements.tickets_id.value);
+            try {
+                const response = await fetch(url, { signal: pending.signal, cache: 'no-store' });
+                if (!response.ok) throw new Error();
+                output.textContent = (await response.json()).body_text;
+            } catch (error) {
+                if (error.name !== 'AbortError') output.textContent = output.dataset.error;
+            }
+        });
+    }
+
+    function init(delivery) {
+        const form = delivery.querySelector('.ticketmailer-compose');
+        if (!form || delivery.dataset.workspace) return;
+        delivery.dataset.workspace = 'ready';
+        for (const button of form.querySelectorAll('[data-show-recipient]')) {
+            const row = form.querySelector('#' + CSS.escape(button.getAttribute('aria-controls')));
+            if (!row || row.querySelector('input[type=hidden]').value || row.querySelector('input[type=text]').value) continue;
+            row.hidden = true;
+            button.hidden = false;
+            button.addEventListener('click', event => {
+                event.stopPropagation();
+                row.hidden = false;
+                button.hidden = true;
+                row.querySelector('input[type=text]').focus();
+            });
+        }
+        attachments(form);
+        const template = form.querySelector('[data-status-template]');
+        const dock = delivery.closest('.ticketmailer-dock');
+        for (const panel of delivery.querySelectorAll('[data-ticketmailer-panel]')) {
+            statusPicker(panel, template);
+            const add = panel.querySelector('.ticketmailer-note-actions [name=add]');
+            if (add) {
+                add.textContent = delivery.dataset.addNote;
+                add.closest('.ticketmailer-note-actions').classList.remove('mx-n3', 'mb-n3');
+            }
+            const cancel = panel.querySelector('.ticketmailer-actions [data-ticketmailer-dock-cancel], .ticketmailer-actions [data-bs-dismiss="modal"], .ticketmailer-note-cancel');
+            if ((dock || delivery.closest('.modal')) && cancel) cancel.textContent = delivery.dataset.hideLabel;
+        }
+        const error = form.querySelector('.ticketmailer-errors');
+        if (error) error.focus();
+        else if (!delivery.closest('.modal') && !document.querySelector('.ticketmailer-dock-switch [data-panel=draft]:focus') && !form.closest('[hidden]') && !matchMedia('(pointer: coarse)').matches) {
+            const hasRecipients = ['to', 'cc', 'bcc'].some(name => form.elements['recipients_' + name].value);
+            if (!hasRecipients) form.querySelector('.ticketmailer-recipient-input').focus({ preventScroll: true });
+            else {
+                const editor = window.tinymce?.get(form.dataset.editorId);
+                const focus = () => {
+                    if (form.getClientRects().length && (!dock || document.activeElement === dock.querySelector('.btn-close'))) editor.focus();
+                };
+                if (editor?.initialized) focus();
+                else editor?.once('init', focus);
+            }
+        }
+        protectChanges(delivery);
+    }
+
+    function protectChanges(delivery) {
+        const discard = delivery.querySelector('[data-discard]');
+        const forms = [...delivery.querySelectorAll('[data-ticketmailer-panel] form')];
+        // Capture user-editable fields only, never CSRF tokens, template selectors or editor internals.
+        const values = () => forms.map(form => Array.from(form.querySelectorAll(
+            '[name=subject], [name=sender_entity], [name^=recipients_], .ticketmailer-recipient-input, ' +
+            '[name=new_conversation], [name=include_history], [name^=history_attachments], ' +
+            '[name^=attachments], [name^=inline_images], [name^=_filename], .ticketmailer-status select'
+        ), field => field.type === 'checkbox' ? field.checked : field.value));
+        const baseline = JSON.stringify(values());
+        const editors = () => (window.tinymce?.editors || window.tinymce?.get() || [])
+            .filter(editor => delivery.contains(editor.getElement()));
+        const dirty = () => baseline !== JSON.stringify(values()) || editors().some(editor => editor.isDirty());
+        if (discard && delivery.closest('.ticketmailer-dock')) {
+            discard.hidden = false;
+            discard.addEventListener('click', () => {
+                if (dirty() && !window.confirm(delivery.dataset.discardConfirm)) return;
+                delivery.dispatchEvent(new CustomEvent('ticketmailer:discard', { bubbles: true }));
+            });
+        }
+        delivery.ticketmailerDirty = dirty;
+    }
+
+    let submission;
+    document.addEventListener('submit', event => {
+        if (event.target.closest('[data-ticketmailer-delivery]')) submission = event;
+    }, true);
+    window.addEventListener('pageshow', () => { submission = null; });
+    window.addEventListener('beforeunload', event => {
+        if (submission && !submission.defaultPrevented) return;
+        if (![...document.querySelectorAll('[data-ticketmailer-delivery]')].some(item => item.ticketmailerDirty?.())) return;
+        event.preventDefault();
+        event.returnValue = true;
+    });
+    function mount(event) {
+        event.target.querySelectorAll('[data-ticketmailer-delivery]').forEach(init);
+    }
+    document.addEventListener('DOMContentLoaded', mount);
+    document.addEventListener('ticketmailer:compose-mounted', mount);
+})();

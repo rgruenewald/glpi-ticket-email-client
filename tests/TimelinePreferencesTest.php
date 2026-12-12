@@ -199,6 +199,21 @@ final class TimelinePreferencesTest extends TestCase
     }
 
     #[Test]
+    public function global_save_leaves_all_template_assignments_untouched(): void
+    {
+        $this->database->rows = [
+            0 => ['notificationtemplates_id' => 12, 'set_waiting' => 1],
+            7 => ['notificationtemplates_id' => 20],
+        ];
+        PluginTicketmailerConfig::saveGlobalPreferences(['show_action_task' => 1]);
+        self::assertSame(12, $this->database->rows[0]['notificationtemplates_id']);
+        self::assertSame(['notificationtemplates_id' => 20], $this->database->rows[7]);
+        self::assertSame(0, $this->database->rows[0]['set_waiting']);
+        self::assertTrue(PluginTicketmailerConfig::interfaceSettings()['show_action_task']);
+        self::assertFalse(PluginTicketmailerConfig::interfaceSettings()['show_action_reply']);
+    }
+
+    #[Test]
     public function defaults_show_newest_entries(): void
     {
         self::assertSame([

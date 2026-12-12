@@ -18,6 +18,103 @@
         return state.controls.getClientRects().length > 0;
     }
 
+    const splitKey = 'ticketmailer.dock.timelinePercent';
+    const defaultSplit = 40;
+
+    function readSplit() {
+        try {
+            const value = Number(sessionStorage.getItem(splitKey));
+            if (value > 0 && value < 100) return value;
+        } catch { /* Storage can be disabled. */ }
+        return defaultSplit;
+    }
+
+    function createSplitter(state) {
+        const { left, modal, history, panel } = state;
+        const bar = document.createElement('div');
+        bar.className = 'ticketmailer-dock-splitter';
+        bar.tabIndex = 0;
+        bar.setAttribute('role', 'separator');
+        bar.setAttribute('aria-orientation', 'vertical');
+        bar.setAttribute('aria-label', modal.dataset.dockResizeLabel || modal.dataset.dockHistoryLabel);
+        bar.setAttribute('aria-controls', 'ticketmailer-dock');
+        bar.title = bar.getAttribute('aria-label');
+        bar.innerHTML = '<i class="ti ti-grip-vertical" aria-hidden="true"></i>';
+        let preferred = readSplit();
+        let value, min, max, width, direction, drag;
+
+        function render(percent) {
+            value = Math.max(min, Math.min(max, percent));
+            left.style.setProperty('--ticketmailer-split', value + 'fr');
+            left.style.setProperty('--ticketmailer-draft', (100 - value) + 'fr');
+            bar.setAttribute('aria-valuenow', String(Math.round(value)));
+        }
+
+        function save(percent) {
+            render(percent);
+            preferred = value;
+            try {
+                sessionStorage.setItem(splitKey, String(value));
+            } catch { /* Retain the preference in this view. */ }
+        }
+
+        function cancel() {
+            if (!drag) return;
+            const { id } = drag;
+            drag = null;
+            if (bar.hasPointerCapture(id)) bar.releasePointerCapture(id);
+            render(preferred);
+        }
+
+        function fit() {
+            if (!bar.getClientRects().length) return cancel();
+            const available = history.getBoundingClientRect().width + panel.getBoundingClientRect().width;
+            if (!available || (drag && available === width)) return;
+            cancel();
+            width = available;
+            direction = getComputedStyle(left).direction === 'rtl' ? -1 : 1;
+            // Enforce 20rem for the timeline and 30rem for the draft, without
+            // overwriting a wider layout's preference when the window shrinks.
+            const rem = parseFloat(getComputedStyle(document.documentElement).fontSize);
+            min = Math.ceil(100 * 20 * rem / width);
+            max = Math.floor(100 * (1 - 30 * rem / width));
+            bar.setAttribute('aria-valuemin', String(min));
+            bar.setAttribute('aria-valuemax', String(max));
+            render(preferred);
+        }
+
+        bar.addEventListener('pointerdown', (event) => {
+            if (drag || event.button !== 0 || !event.isPrimary) return;
+            event.preventDefault(); // Keep the active field or TinyMCE selection.
+            bar.setPointerCapture(event.pointerId);
+            drag = { id: event.pointerId, x: event.clientX, start: value };
+        });
+        bar.addEventListener('pointermove', (event) => {
+            if (drag?.id !== event.pointerId) return;
+            render(drag.start + direction * (event.clientX - drag.x) * 100 / width);
+        });
+        bar.addEventListener('pointerup', (event) => {
+            if (drag?.id !== event.pointerId) return;
+            if (value !== drag.start) save(value);
+            drag = null;
+        });
+        for (const type of ['pointercancel', 'lostpointercapture']) {
+            bar.addEventListener(type, (event) => {
+                if (drag?.id === event.pointerId) cancel();
+            });
+        }
+        bar.addEventListener('dblclick', () => save(defaultSplit));
+        bar.addEventListener('keydown', (event) => {
+            if (drag || event.altKey || event.ctrlKey || event.metaKey) return;
+            const step = direction * (event.shiftKey ? 5 : 1);
+            const keys = { ArrowLeft: value - step, ArrowRight: value + step, Home: min, End: max, Enter: defaultSplit };
+            if (!Object.hasOwn(keys, event.key)) return;
+            event.preventDefault();
+            save(keys[event.key]);
+        });
+        return { bar, fit, cancel };
+    }
+
     function stickyEdge(state) {
         return (parseFloat(getComputedStyle(state.controls).top) || 0) + state.controls.offsetHeight;
     }
@@ -80,6 +177,7 @@
         const wasTwoPanes = document.body.classList.contains('ticketmailer-dock-two-panes');
         document.body.classList.toggle('ticketmailer-dock-two-panes', twoPanes);
         if (twoPanes && !wasTwoPanes) document.querySelector('#navigationheader')?.scrollIntoView({ block: 'nearest' });
+        state.splitter.fit();
         if (!twoPanes) {
             // At GLPI's desktop breakpoint a narrow workspace can still sit under the sticky site header.
             const header = state.siteHeader;
@@ -108,6 +206,10 @@
         state.panel.classList.add('d-none');
         state.panel.removeAttribute('id');
         state.controls.classList.add('d-none');
+        state.splitter.cancel();
+        state.splitter.bar.remove();
+        state.left.style.removeProperty('--ticketmailer-split');
+        state.left.style.removeProperty('--ticketmailer-draft');
         state.left.classList.remove('ticketmailer-dock-open');
         state.tabs?.classList.remove('ticketmailer-dock-tabs');
         state.desktopObserver.disconnect();
@@ -184,6 +286,7 @@
         state.trigger = trigger;
         state.anchor = captureScroll(state);
         panel.id = 'ticketmailer-dock';
+        panel.before(state.splitter.bar);
         panel.classList.remove('d-none');
         controls.classList.remove('d-none');
         switchPanel(state, 'draft');
@@ -238,6 +341,7 @@
             tabs: left.closest('.card-tabs'), siteHeader: document.querySelector('header.navbar.sticky-lg-top'),
             historyScroll: 0, draftScroll: 0, draftOffset: null, anchor: null,
             listeners: new AbortController() };
+        state.splitter = createSplitter(state);
         state.desktopObserver = new ResizeObserver(() => {
             if (dock === state) fitDesktop(state);
         });
@@ -267,6 +371,10 @@
             event.preventDefault();
             event.stopPropagation();
             close();
+        });
+        panel.addEventListener('ticketmailer:discard', () => {
+            close();
+            destroy(state);
         });
         const escapeEditor = (event) => {
             if (dock === state) escape(event);

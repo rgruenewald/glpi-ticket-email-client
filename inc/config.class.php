@@ -160,6 +160,16 @@ class PluginTicketmailerConfig
         Config::setConfigurationValues('plugin:ticketmailer', $values);
     }
 
+    public static function saveGlobalPreferences(array $input): void
+    {
+        global $DB;
+        $DB->updateOrInsert('glpi_plugin_ticketmailer_configs', [
+            'set_waiting' => empty($input['set_waiting']) ? 0 : 1,
+            'timeline_newest_first' => empty($input['timeline_newest_first']) ? 0 : 1,
+        ], ['entities_id' => 0]);
+        self::saveInterfaceSettings($input);
+    }
+
     public static function saveEntity(
         int $entities_id,
         int $notificationtemplates_id,
@@ -329,24 +339,14 @@ class PluginTicketmailerConfig
     public static function saveNotificationTemplateAssignment(
         int $entities_id,
         int $notificationtemplates_id,
-    ): void {
+    ): bool {
         global $DB;
-        $local = $DB->request([
-            'FROM'  => 'glpi_plugin_ticketmailer_configs',
-            'WHERE' => ['entities_id' => $entities_id],
-        ])->current();
-        $values = [
-            'notificationtemplates_id'          => self::validTicketTemplateId($notificationtemplates_id),
-            'signature_html'                    => (string) ($local['signature_html'] ?? ''),
-            'set_waiting'                       => isset($local['set_waiting']) ? (int) $local['set_waiting'] : 1,
-            'timeline_newest_first'             => isset($local['timeline_newest_first']) ? (int) $local['timeline_newest_first'] : 1,
-        ];
-        if (isset($local['subject_prefix'])) {
-            $values['subject_prefix'] = (string) $local['subject_prefix'];
+        if (self::validTicketTemplateId($notificationtemplates_id) !== $notificationtemplates_id) {
+            return false;
         }
-        $DB->updateOrInsert(
+        return $DB->updateOrInsert(
             'glpi_plugin_ticketmailer_configs',
-            $values,
+            ['notificationtemplates_id' => $notificationtemplates_id],
             ['entities_id' => $entities_id],
         );
     }

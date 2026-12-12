@@ -13,38 +13,45 @@ if (!Session::haveAccessToEntity($entities_id)) {
 }
 global $CFG_GLPI;
 $config_url = rtrim((string) ($CFG_GLPI['root_doc'] ?? ''), '/') . '/plugins/ticketmailer/front/config.form.php';
-$settings = PluginTicketmailerConfig::forEntity($entities_id);
+$escape = static fn(string $text): string => htmlspecialchars($text, ENT_QUOTES, 'UTF-8');
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    $redirect = $config_url . '?entities_id=' . $entities_id;
     if (isset($_POST['save_template_assignment'])) {
-        $assignment_entities_id = (int) ($_POST['assignment_entities_id'] ?? -1);
-        if (!Session::haveAccessToEntity($assignment_entities_id)) {
+        $assignment_entities_id = filter_var($_POST['assignment_entities_id'] ?? null, FILTER_VALIDATE_INT);
+        if (!is_int($assignment_entities_id) || $assignment_entities_id < 0 || !Session::haveAccessToEntity($assignment_entities_id)) {
             PluginTicketmailerConfig::displayRightError();
         }
-        PluginTicketmailerConfig::saveNotificationTemplateAssignment(
-            $assignment_entities_id,
-            (int) ($_POST['notificationtemplates_id'] ?? 0),
-        );
-    } else {
-        PluginTicketmailerConfig::saveEntity(
-            $entities_id,
-            (int) $settings['notificationtemplates_id'],
-            !empty($_POST['set_waiting']),
-            !empty($_POST['timeline_newest_first']),
-            (bool) $settings['hide_native_answer'],
-        );
-        PluginTicketmailerConfig::saveInterfaceSettings($_POST);
+        $template = filter_var($_POST['notificationtemplates_id'] ?? null, FILTER_VALIDATE_INT);
+        if (is_int($template) && PluginTicketmailerConfig::saveNotificationTemplateAssignment($assignment_entities_id, $template)) {
+            Session::addMessageAfterRedirect(__('Template assignment saved.', 'ticketmailer'), false, INFO);
+        } else {
+            Session::addMessageAfterRedirect(__('Could not save this template. Check your selection.', 'ticketmailer'), false, ERROR);
+        }
+        $redirect .= '#ticketmailer-assignment-' . $assignment_entities_id;
+    } elseif (isset($_POST['save_global_settings'])) {
+        PluginTicketmailerConfig::saveGlobalPreferences($_POST);
+        Session::addMessageAfterRedirect(__('Global settings saved.', 'ticketmailer'), false, INFO);
     }
-    Html::redirect($config_url . '?entities_id=' . $entities_id);
+    Html::redirect($redirect);
 }
 
 Html::header(__('Outbound email', 'ticketmailer'), $config_url, 'config', 'plugins');
 
-echo '<form method="post" action="' . htmlspecialchars($config_url, ENT_QUOTES, 'UTF-8') . '">';
+$settings = PluginTicketmailerConfig::forEntity(0);
+echo '<div id="ticketmailer-settings" class="row g-3" data-discard="'
+    . $escape(__('Saving this section will discard unsaved changes in other sections. Continue?', 'ticketmailer')) . '">';
+echo '<div class="col-12 col-xl-6"><form class="card" method="post" action="' . $escape($config_url) . '">';
 echo Html::hidden('_glpi_csrf_token', ['value' => Session::getNewCSRFToken()]);
 echo Html::hidden('entities_id', ['value' => $entities_id]);
+echo Html::hidden('save_global_settings', ['value' => 1]);
+echo '<div class="card-header"><h2 class="card-title">' . __('Global settings', 'ticketmailer') . '</h2></div>';
 $groups = [
-    [__('Ticket actions', 'ticketmailer'), __('Enabled actions replace their native equivalents. Disabled actions remain available in the native menu.', 'ticketmailer'), [
+    [__('Replies and timeline', 'ticketmailer'), __('The waiting status only takes effect when the reply is sent. Timeline order applies to all tickets.', 'ticketmailer'), [
+        'set_waiting' => __('Preselect waiting status', 'ticketmailer'),
+        'timeline_newest_first' => __('Newest timeline entries first', 'ticketmailer'),
+    ]],
+    [__('Ticket actions', 'ticketmailer'), __('Choose which actions appear as buttons on the ticket. Other actions stay in the GLPI menu.', 'ticketmailer'), [
         'show_action_reply' => __('Answer', 'ticketmailer'),
         'show_action_task' => __('Task', 'ticketmailer'),
         'show_action_solution' => __('Solution', 'ticketmailer'),
@@ -57,26 +64,25 @@ $groups = [
         'show_solution_templates' => __('Solution templates', 'ticketmailer'),
         'show_followup_source' => __('Followup source', 'ticketmailer'),
     ]],
-    [__('Behavior', 'ticketmailer'), __('Default ticket status and timeline order.', 'ticketmailer'), [
-        'set_waiting' => __('Preselect waiting status', 'ticketmailer'),
-        'timeline_newest_first' => __('Newest timeline entries first', 'ticketmailer'),
-    ]],
 ];
-echo '<h2 class="mb-3">' . __('Global settings', 'ticketmailer') . '</h2><div class="row g-3 mb-3">';
-foreach ($groups as [$title, $description, $options]) {
-    echo '<div class="col-12 col-xl-4"><div class="card h-100"><div class="card-header">'
-        . '<h3 class="card-title">' . htmlspecialchars($title, ENT_QUOTES, 'UTF-8')
-        . '</h3></div><div class="card-body"><p class="text-secondary">'
-        . htmlspecialchars($description, ENT_QUOTES, 'UTF-8') . '</p>';
+foreach ($groups as $index => [$title, $description, $options]) {
+    echo '<div class="card-body">';
+    if ($index === 0) {
+        echo '<h3 class="mb-2">' . $escape($title) . '</h3>';
+    } else {
+        echo '<details><summary class="h3 mb-0">' . $escape($title) . '</summary>';
+    }
+    echo '<p class="text-secondary mt-2">' . $escape($description) . '</p>';
     foreach ($options as $key => $label) {
-        echo '<label class="form-check form-switch mb-3" for="ticketmailer-' . $key . '">'
+        echo '<label class="form-check form-switch mb-2" for="ticketmailer-' . $key . '">'
             . '<input class="form-check-input" role="switch" type="checkbox" id="ticketmailer-' . $key
             . '" name="' . $key . '" value="1"' . ($settings[$key] ? ' checked' : '') . '>'
-            . '<span class="form-check-label">' . htmlspecialchars($label, ENT_QUOTES, 'UTF-8') . '</span></label>';
+            . '<span class="form-check-label">' . $escape($label) . '</span></label>';
     }
-    echo '</div></div></div>';
+    echo $index === 0 ? '</div>' : '</details></div>';
 }
-echo '</div><button type="submit" class="btn btn-primary mb-3">' . __('Save') . '</button></form>';
+echo '<div class="card-footer"><button type="submit" class="btn btn-primary">'
+    . __('Save global settings', 'ticketmailer') . '</button></div></form></div>';
 
 global $DB;
 $active_entities = array_values(array_unique(array_map('intval', Session::getActiveEntities())));
@@ -96,49 +102,53 @@ if ($active_entities !== []) {
     }
 }
 
-echo '<div class="card mt-3"><div class="card-header"><h3 class="card-title">'
-    . __('Notification template assignments by entity', 'ticketmailer') . '</h3></div><div class="card-body">'
-    . '<p class="text-secondary">'
-    . __('The selected template provides the initial subject and signature.', 'ticketmailer')
-    . '</p></div><div class="table-responsive">';
-echo '<table class="table table-vcenter card-table"><thead><tr><th>' . __('Entity') . '</th><th>'
-    . __('Assigned template', 'ticketmailer') . '</th><th>' . __('Effective template', 'ticketmailer')
-    . '</th></tr></thead><tbody>';
+echo '<div class="col-12 col-xl-6"><div class="card"><div class="card-header"><h2 class="card-title">'
+    . __('Template by entity', 'ticketmailer') . '</h2></div><div class="card-body text-secondary">'
+    . __('The selected template provides the initial subject and signature.', 'ticketmailer') . ' '
+    . __('Without its own template, an entity can inherit one from a parent entity.', 'ticketmailer')
+    . '</div>';
 foreach ($entities as $matrix_entities_id => $entity) {
     $assignment = PluginTicketmailerConfig::notificationTemplateAssignmentForEntity($matrix_entities_id);
     $source = $entities[$assignment['source_entities_id']]['completename']
         ?? $entities[$assignment['source_entities_id']]['name']
         ?? (string) $assignment['source_entities_id'];
-    $effective = '-----';
+    $effective = __('No template', 'ticketmailer');
     if ($assignment['effective'] > 0) {
         $template = new NotificationTemplate();
         $effective = $template->getFromDB($assignment['effective'])
-            ? htmlspecialchars((string) $template->getName(), ENT_QUOTES, 'UTF-8')
-            : htmlspecialchars(sprintf(__('Template #%d', 'ticketmailer'), $assignment['effective']), ENT_QUOTES, 'UTF-8');
+            ? $escape((string) $template->getName())
+            : $escape(sprintf(__('Template #%d', 'ticketmailer'), $assignment['effective']));
         if ($assignment['source_entities_id'] !== $matrix_entities_id) {
-            $effective .= ' <span class="text-secondary">('
-                . sprintf(__('inherited from %s', 'ticketmailer'), htmlspecialchars((string) $source, ENT_QUOTES, 'UTF-8'))
-                . ')</span>';
+            $effective .= '<div class="text-secondary">'
+                . $escape(sprintf(__('Inherited from %s', 'ticketmailer'), (string) $source)) . '</div>';
         }
     }
     $form_id = 'ticketmailer-assignment-' . $matrix_entities_id;
-    echo '<tr><td>' . htmlspecialchars((string) ($entity['completename'] ?: $entity['name']), ENT_QUOTES, 'UTF-8') . '</td><td>';
-    echo '<form id="' . $form_id . '" method="post" action="' . htmlspecialchars($config_url, ENT_QUOTES, 'UTF-8') . '">';
+    $name = (string) ($entity['name'] ?: $entity['completename']);
+    echo '<form class="border-top text-break" id="' . $form_id . '" data-template="' . $assignment['direct']
+        . '" method="post" action="' . $escape($config_url) . '">';
     echo Html::hidden('_glpi_csrf_token', ['value' => Session::getNewCSRFToken()]);
     echo Html::hidden('entities_id', ['value' => $entities_id]);
     echo Html::hidden('assignment_entities_id', ['value' => $matrix_entities_id]);
     echo Html::hidden('save_template_assignment', ['value' => 1]);
+    echo '<div class="card-body"><h3>' . $escape((string) ($entity['completename'] ?: $name)) . '</h3>';
+    $rand = mt_rand();
+    echo '<label class="form-label" for="dropdown_notificationtemplates_id' . $rand . '">'
+        . __('Assigned template', 'ticketmailer') . '</label>';
     NotificationTemplate::dropdown([
         'name'       => 'notificationtemplates_id',
+        'rand'       => $rand,
         'value'      => $assignment['direct'],
-        'comment'    => 1,
+        'width'      => '100%',
+        'emptylabel' => $matrix_entities_id === 0 ? __('No template', 'ticketmailer') : __('Inherit from parent', 'ticketmailer'),
         'condition'  => ['itemtype' => Ticket::class],
-        'on_change'  => 'this.form.submit()',
     ]);
-    echo '</form></td><td>' . $effective . '</td></tr>';
+    echo '<div class="form-label mt-3">' . __('Effective template', 'ticketmailer') . '</div>' . $effective . '</div>';
+    echo '<div class="card-footer"><button type="submit" class="btn btn-primary text-wrap text-break">'
+        . $escape(sprintf(__('Save for %s', 'ticketmailer'), $name)) . '</button></div></form>';
 }
 if ($entities === []) {
-    echo '<tr><td colspan="3" class="text-secondary">' . __('No accessible entities.', 'ticketmailer') . '</td></tr>';
+    echo '<div class="card-body">' . __('No accessible entities.', 'ticketmailer') . '</div>';
 }
-echo '</tbody></table></div></div>';
+echo '</div></div></div>';
 Html::footer();
